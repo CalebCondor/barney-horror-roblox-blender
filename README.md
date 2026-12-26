@@ -19,7 +19,7 @@ Modelo 3D esculpido en **Blender 5.3** con Voxel Remesh, rig R15 + 51 huesos cus
 
 ### 2. [`02-roblox-world/`](./02-roblox-world/)
 Mundo jugable de **Roblox Studio (`Barney (beta)`, PlaceId `129673815732405`)** con **15 animaciones R15+ publicadas**, **6 muertes únicas** con Kill Director anti-repetición, **6 tentáculos Bézier orgánicos**, linterna aturdidora, conducto de gateo, sprint con estamina y cámara alternable **1ª / 3ª persona (`[V]`)**:
-- `src/` — Scripts Luau exactos del mundo (`DinoHorrorConfig`, `DinoHorrorAI`, `DinoHorrorClient`, `FlashlightToggle`, `FlickerLights`)
+- `src/` — Scripts Luau exactos del mundo (`DinoHorrorConfig`, `DinoHorrorAI`, `DinoHorrorClient`, `FlashlightToggle`, `FlickerLights`) + `BuildHorrorArena.command.luau` (Command Bar builder para reconstruir la arena, iluminación, waypoints y linterna)
 - `screenshots/` — Capturas en vivo desde 1ª persona y 3ª persona cinematográfica
 - `docs/` — Planes de diseño y `place_metadata.json`
 
