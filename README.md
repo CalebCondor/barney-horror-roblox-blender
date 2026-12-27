@@ -5,13 +5,20 @@ Proyecto completo de mascota de terror (dinosaurio morado) separado en **2 carpe
 ## Estructura del Repositorio
 
 ### 1. [`01-barney-blender-renders/`](./01-barney-blender-renders/)
-Modelo 3D esculpido en **Blender 5.3** con Voxel Remesh, rig R15 + 51 huesos custom (mandíbula dislocable, barriga respiratoria, ojos, garras, cola articulada y 5 tentáculos retráctiles), 9 acciones animadas y renders EEVEE:
-- `exports/PurpleDinoMascot.blend` — Escena completa de Blender 5.3
-- `exports/PurpleDinoMascot_RobloxR15.fbx` — Exportación Skinned Mesh compatible con Roblox R15
-- `renders/` — Renders del rostro, cuerpo completo y poses de terror
-- `blender_scripts/` — Scripts reproducibles de modelado, rigging, animación y exportación
+Incluye **AMBAS versiones 3D en Blender 5.3**:
+- **Versión Exacta de Roblox en Blender (1:1 con el Barney de Roblox Studio):**
+  - `exports/Barney_RobloxExact.blend` — Escena completa de Blender 5.3 con los **15 MeshParts exactos de Roblox** (38,400 vértices, 44,425 triángulos), sus **30 texturas PBR empaquetadas** (`ColorMap` + `RoughnessMap`), **rig R15 + 77 huesos** (incluyendo 24 huesos de dedos, `Jaw_Lower` y **6 tentáculos orgánicos articulados** de garganta) y **6 acciones de terror**
+  - `exports/Barney_RobloxExact_Rigged.fbx` — Exportación FBX rigged con texturas embebidas
+  - `blender_scripts/05_import_exact_roblox_barney.py` — Script de ensamblaje, rigging, tentáculos y render
+- **Versión Esculpida Procedural en Blender:**
+  - `exports/PurpleDinoMascot.blend` y `exports/PurpleDinoMascot_RobloxR15.fbx`
+  - `blender_scripts/01..04_*.py` — Scripts reproducibles de modelado, rigging, animación y exportación
 
-| Rostro Esculpido | Cuerpo Completo | Agarre con Tentáculos | Trampa Estatua |
+| Barney Exacto (Cuerpo Completo) | Barney Exacto (Rostro PBR) | Jumpscare con 6 Tentáculos | Vista Trasera |
+|---|---|---|---|
+| ![Exact Full](./01-barney-blender-renders/renders/roblox_exact_full.png) | ![Exact Face](./01-barney-blender-renders/renders/roblox_exact_face_closeup.png) | ![Exact Devour](./01-barney-blender-renders/renders/roblox_exact_tentacle_devour.png) | ![Exact Back](./01-barney-blender-renders/renders/roblox_exact_back_tail.png) |
+
+| Esculpido Procedural — Rostro | Esculpido — Cuerpo | Agarre con Tentáculos | Trampa Estatua |
 |---|---|---|---|
 | ![Face](./01-barney-blender-renders/renders/sculpt_face_closeup_v4.png) | ![Full](./01-barney-blender-renders/renders/sculpt_full_v4.png) | ![Tentacles](./01-barney-blender-renders/renders/pose_06_tentacle_grab.png) | ![Statue](./01-barney-blender-renders/renders/pose_08_friendly_statue.png) |
 
