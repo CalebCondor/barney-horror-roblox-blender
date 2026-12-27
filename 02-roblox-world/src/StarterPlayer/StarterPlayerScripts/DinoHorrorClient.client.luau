@@ -1,10 +1,14 @@
 --!strict
+local ContentProvider = game:GetService("ContentProvider")
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
 local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
+
+local DinoHorrorConfig = require(ReplicatedStorage:WaitForChild("DinoHorrorConfig"))
 
 local player = Players.LocalPlayer
 local camera = workspace.CurrentCamera
@@ -18,6 +22,51 @@ local TentacleStrugglePulse = remotes:WaitForChild("TentacleStrugglePulse") :: R
 
 local colorCorrection = Lighting:FindFirstChildOfClass("ColorCorrectionEffect")
 local horrorBlur = Lighting:FindFirstChild("HorrorBlur") :: BlurEffect?
+
+-- ============================================================================
+-- MODERN ROBLOX AUDIO API (2D KILL SEQUENCE SFX)
+-- ============================================================================
+local killAudioPlayer = Instance.new("AudioPlayer")
+killAudioPlayer.Name = "KillSequenceAudioPlayer"
+killAudioPlayer.Looping = false
+killAudioPlayer.Volume = 1.25
+killAudioPlayer.Parent = SoundService
+
+local killAudioOutput = Instance.new("AudioDeviceOutput")
+killAudioOutput.Name = "KillSequenceAudioOutput"
+killAudioOutput.Parent = SoundService
+
+local killAudioWire = Instance.new("Wire")
+killAudioWire.Name = "KillSequenceAudioWire"
+killAudioWire.SourceInstance = killAudioPlayer
+killAudioWire.TargetInstance = killAudioOutput
+killAudioWire.Parent = SoundService
+
+task.spawn(function()
+	local assetsToPreload = {}
+	for _, cfg in pairs(DinoHorrorConfig.KillSounds) do
+		local temp = Instance.new("AudioPlayer")
+		temp.Asset = cfg.Id
+		table.insert(assetsToPreload, temp)
+	end
+	pcall(function()
+		ContentProvider:PreloadAsync(assetsToPreload)
+	end)
+	for _, temp in ipairs(assetsToPreload) do
+		temp:Destroy()
+	end
+end)
+
+local function playKillSound(killId: string?)
+	if not killId then return end
+	local cfg = DinoHorrorConfig.KillSounds[killId]
+	if not cfg then return end
+	killAudioPlayer:Stop()
+	killAudioPlayer.Asset = cfg.Id
+	killAudioPlayer.Volume = cfg.Volume
+	killAudioPlayer.TimePosition = 0
+	killAudioPlayer:Play()
+end
 
 local firstPerson = true
 local function applyCameraMode()
@@ -703,6 +752,7 @@ ClientHorrorFX.OnClientEvent:Connect(function(fx: string, payload: any)
 		activeKillId = payload.killId
 		killStart = os.clock()
 		killParts = { head = payload.head, torso = payload.torso, rightFoot = payload.rightFoot, root = payload.root }
+		playKillSound(activeKillId)
 
 		if activeKillId == "SlashDrag" then
 			clawSlashUI.Visible = true
@@ -763,6 +813,7 @@ ClientHorrorFX.OnClientEvent:Connect(function(fx: string, payload: any)
 		end)
 
 		task.delay(2.55, function()
+			killAudioPlayer:Stop()
 			activeKillId = nil
 			vhsActive = false
 			setLocalCharHidden(false)

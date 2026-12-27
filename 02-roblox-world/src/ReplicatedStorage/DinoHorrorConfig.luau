@@ -21,6 +21,15 @@ DinoHorrorConfig.Animations = {
 	KillLoomOver    = { Id = "rbxassetid://118379773805675", Looped = false, Speed = 0.85, Priority = Enum.AnimationPriority.Action4 }, -- #6 SpiderSwallow
 }
 
+DinoHorrorConfig.KillSounds = {
+	ClassicDevour = { Id = "rbxassetid://81652896849775",  Volume = 1.25 }, -- #1 El Festín (toma_03_tetrico.wav)
+	BellyHug      = { Id = "rbxassetid://114698650363704", Volume = 1.25 }, -- #2 El Abrazo Triturador (muerte_02_abrazo_tetrico_v2.wav)
+	StompCrush    = { Id = "rbxassetid://132775805780930", Volume = 1.25 }, -- #3 El Martillo (toma_01_tetrico.wav)
+	SlashDrag     = { Id = "rbxassetid://82492478690282",  Volume = 1.25 }, -- #4 El Desgarro (toma_01_tetrico.wav)
+	PuppetTwist   = { Id = "rbxassetid://139229335875370", Volume = 1.25 }, -- #5 El Teatro de Títeres (muerte_05_teatro_tetrico_v2.wav)
+	SpiderSwallow = { Id = "rbxassetid://80566174095161",  Volume = 1.25 }, -- #6 La Garganta Abisal (muerte_06_garganta_tetrico_v2.wav)
+}
+
 DinoHorrorConfig.Movement = {
 	PatrolSpeed        = 11,
 	CrawlSpeed         = 14,
