@@ -1,0 +1,8 @@
+pedalboard
+pydub
+audioop-lts
+librosa
+soundfile
+numpy
+python-dotenv
+requests
