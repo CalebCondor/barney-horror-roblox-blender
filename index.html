@@ -1,0 +1,750 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Barney Horror 3D — Visor Interactivo WebGL (Blender + Roblox)</title>
+  <style>
+    :root {
+      --bg: #050709;
+      --panel: rgba(10, 12, 16, 0.78);
+      --border: rgba(168, 85, 247, 0.28);
+      --purple: #a855f7;
+      --crimson: #ef4444;
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      user-select: none;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+    }
+    canvas { display: block; width: 100%; height: 100%; }
+
+    /* Horror Vignette & Scanlines */
+    #vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: radial-gradient(circle at center, transparent 48%, rgba(0,0,0,0.82) 100%);
+      transition: background 0.35s ease;
+      z-index: 2;
+    }
+    #vignette.danger {
+      background: radial-gradient(circle at center, transparent 32%, rgba(120, 8, 22, 0.72) 82%, rgba(20, 0, 4, 0.94) 100%);
+      animation: pulseDanger 0.55s infinite alternate ease-in-out;
+    }
+    @keyframes pulseDanger {
+      from { opacity: 0.78; }
+      to { opacity: 1; }
+    }
+    #scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.015) 0px,
+        rgba(255,255,255,0.015) 1px,
+        transparent 1px,
+        transparent 3px
+      );
+      z-index: 3;
+      opacity: 0.55;
+    }
+
+    /* Loading Overlay */
+    #loader {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: radial-gradient(circle at center, #14091f 0%, #040507 75%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 14px;
+      transition: opacity 0.5s ease, visibility 0.5s ease;
+    }
+    #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid rgba(168, 85, 247, 0.2);
+      border-top-color: var(--purple);
+      border-radius: 50%;
+      animation: spin 0.9s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #loader-text { font-size: 14px; letter-spacing: 0.08em; color: #d8b4fe; text-transform: uppercase; }
+    #loader-sub { font-size: 12px; color: var(--muted); }
+
+    /* Top Left VHS Header */
+    .hud-top-left {
+      position: fixed;
+      top: 18px;
+      left: 20px;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      pointer-events: none;
+    }
+    .rec-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      letter-spacing: 0.14em;
+      color: #fca5a5;
+      background: rgba(127, 29, 29, 0.35);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      padding: 4px 10px;
+      border-radius: 999px;
+      width: fit-content;
+    }
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #ef4444;
+      box-shadow: 0 0 8px #ef4444;
+      animation: blink 1s infinite;
+    }
+    @keyframes blink { 50% { opacity: 0.15; } }
+    .title {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      text-shadow: 0 2px 16px rgba(0,0,0,0.9);
+    }
+    .subtitle {
+      font-size: 12px;
+      color: var(--muted);
+      text-shadow: 0 1px 8px rgba(0,0,0,0.9);
+    }
+
+    /* Right Control Panel */
+    .hud-panel {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      width: 285px;
+      max-height: calc(100vh - 36px);
+      overflow-y: auto;
+      z-index: 15;
+      background: var(--panel);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.65);
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+    .hud-panel.collapsed {
+      transform: translateX(320px);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .section-label {
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #c084fc;
+      margin-bottom: 6px;
+    }
+    .btn-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 6px;
+    }
+    .btn-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    button {
+      cursor: pointer;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.05);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 10px;
+      border-radius: 9px;
+      text-align: left;
+      transition: all 0.18s ease;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    button:hover {
+      background: rgba(168, 85, 247, 0.18);
+      border-color: rgba(168, 85, 247, 0.55);
+    }
+    button.active {
+      background: rgba(168, 85, 247, 0.32);
+      border-color: #c084fc;
+      color: #fff;
+      box-shadow: 0 0 14px rgba(168, 85, 247, 0.35);
+    }
+    button.danger-btn {
+      background: rgba(185, 28, 28, 0.28);
+      border-color: rgba(239, 68, 68, 0.6);
+      color: #fecaca;
+    }
+    button.danger-btn:hover, button.danger-btn.active {
+      background: rgba(220, 38, 38, 0.52);
+      border-color: #f87171;
+      color: #fff;
+      box-shadow: 0 0 18px rgba(239, 68, 68, 0.48);
+    }
+    .btn-grid-2 button { justify-content: center; text-align: center; font-size: 11.5px; padding: 7px 6px; }
+    .tag {
+      font-size: 10px;
+      opacity: 0.72;
+      font-family: ui-monospace, monospace;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: #d1d5db;
+    }
+    input[type="range"] {
+      width: 120px;
+      accent-color: var(--purple);
+    }
+
+    /* Bottom Bar */
+    .hud-bottom {
+      position: fixed;
+      bottom: 16px;
+      left: 20px;
+      right: 20px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .hint {
+      pointer-events: auto;
+      font-size: 11.5px;
+      color: var(--muted);
+      background: rgba(8, 10, 14, 0.72);
+      border: 1px solid rgba(255,255,255,0.1);
+      padding: 6px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+    }
+    .links {
+      pointer-events: auto;
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .links a, .toggle-hud-btn {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: #e9d5ff;
+      text-decoration: none;
+      background: rgba(16, 12, 24, 0.78);
+      border: 1px solid rgba(168, 85, 247, 0.35);
+      padding: 6px 12px;
+      border-radius: 999px;
+      backdrop-filter: blur(8px);
+      transition: all 0.2s;
+    }
+    .links a:hover, .toggle-hud-btn:hover {
+      background: rgba(168, 85, 247, 0.3);
+      border-color: #c084fc;
+    }
+    .toggle-hud-btn {
+      position: fixed;
+      top: 18px;
+      right: 18px;
+      z-index: 14;
+      display: none;
+    }
+    .toggle-hud-btn.visible { display: inline-flex; }
+
+    @media (max-width: 720px) {
+      .hud-panel { width: calc(100vw - 24px); top: auto; bottom: 54px; right: 12px; max-height: 44vh; }
+      .hint { display: none; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container"></div>
+  <div id="vignette"></div>
+  <div id="scanlines"></div>
+
+  <div id="loader">
+    <div class="spinner"></div>
+    <div id="loader-text">Cargando Barney 3D Exacto...</div>
+    <div id="loader-sub">15 MeshParts PBR · 77 Huesos · 6 Tentáculos · 6 Animaciones</div>
+  </div>
+
+  <div class="hud-top-left">
+    <div class="rec-badge"><span class="rec-dot"></span> CAM-04 // BARNEY (BETA) 3D</div>
+    <div class="title">Purple Dino Mascot Horror</div>
+    <div class="subtitle" id="status-line">Modelo 1:1 Roblox Studio → Blender 5.3 → WebGL</div>
+  </div>
+
+  <button class="toggle-hud-btn" id="btn-show-hud">Mostrar Panel [H]</button>
+
+  <aside class="hud-panel" id="hud-panel">
+    <div>
+      <div class="section-label">Animaciones (6)</div>
+      <div class="btn-grid" id="anim-buttons">
+        <button data-anim="03_Devour_Tentacle_Jumpscare" class="danger-btn">
+          <span>6 Tentáculos / Jumpscare</span><span class="tag">[1]</span>
+        </button>
+        <button data-anim="01_Horror_Idle_Twitch" class="active">
+          <span>Idle + Head Twitch</span><span class="tag">[2]</span>
+        </button>
+        <button data-anim="02_Chase_Sprint_Roar">
+          <span>Chase Sprint Roar</span><span class="tag">[3]</span>
+        </button>
+        <button data-anim="04_Friendly_Statue">
+          <span>Friendly Statue Wave</span><span class="tag">[4]</span>
+        </button>
+        <button data-anim="05_Belly_Hug_Kill">
+          <span>Belly Hug Kill</span><span class="tag">[5]</span>
+        </button>
+        <button data-anim="00_Roblox_Rest">
+          <span>Rest Pose (Roblox 1:1)</span><span class="tag">[6]</span>
+        </button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Cámara</div>
+      <div class="btn-grid-2">
+        <button id="cam-full" class="active">Cuerpo 360°</button>
+        <button id="cam-face">Rostro Close-Up</button>
+        <button id="cam-pov" class="danger-btn">1ª Persona POV</button>
+        <button id="cam-back">Espalda</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Iluminación</div>
+      <div class="btn-grid-2">
+        <button id="light-horror" class="active">Linterna Terror</button>
+        <button id="light-studio">Estudio Claro</button>
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Reproducción</div>
+      <div class="row" style="margin-bottom:8px;">
+        <button id="btn-play" style="flex:1; justify-content:center;">Pausar [Espacio]</button>
+        <button id="btn-rotate" style="flex:1; justify-content:center;">Auto-Giro: OFF</button>
+      </div>
+      <div class="row">
+        <span>Velocidad: <strong id="speed-val">1.0x</strong></span>
+        <input type="range" id="speed-slider" min="0.1" max="2.5" step="0.1" value="1.0" />
+      </div>
+    </div>
+
+    <div class="row">
+      <button id="btn-hide-hud" style="width:100%; justify-content:center; opacity:0.8;">Ocultar Panel [H]</button>
+    </div>
+  </aside>
+
+  <div class="hud-bottom">
+    <div class="hint">Arrastra para rotar 360° · Rueda para zoom · Mueve el mouse para apuntar la linterna</div>
+    <div class="links">
+      <a href="https://github.com/CalebCondor/barney-horror-roblox-blender" target="_blank" rel="noopener">GitHub Repo</a>
+      <a href="./01-barney-blender-renders/exports/Barney_RobloxExact.blend" download>Descargar .blend</a>
+      <a href="./assets/Barney_RobloxExact.glb" download>Descargar .glb</a>
+      <a href="https://www.roblox.com/games/129673815732405" target="_blank" rel="noopener">Roblox World</a>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+    const container = document.getElementById('canvas-container');
+    const loaderEl = document.getElementById('loader');
+    const loaderText = document.getElementById('loader-text');
+    const vignette = document.getElementById('vignette');
+    const statusLine = document.getElementById('status-line');
+
+    // Scene & Renderer
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x05070a);
+    scene.fog = new THREE.FogExp2(0x05080c, 0.048);
+
+    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(-1.6, 3.0, 8.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    container.appendChild(renderer.domElement);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.target.set(0, 2.55, 0);
+    controls.minDistance = 1.6;
+    controls.maxDistance = 18;
+    controls.maxPolarAngle = Math.PI * 0.495;
+
+    // Wet Dark Floor
+    const floorGeo = new THREE.CircleGeometry(22, 64);
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: 0x0b0e12,
+      roughness: 0.34,
+      metalness: 0.15,
+    });
+    const floor = new THREE.Mesh(floorGeo, floorMat);
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    // Subtle Horror Dust Particles
+    const pCount = 220;
+    const pGeo = new THREE.BufferGeometry();
+    const pPos = new Float32Array(pCount * 3);
+    for (let i = 0; i < pCount; i++) {
+      pPos[i * 3] = (Math.random() - 0.5) * 16;
+      pPos[i * 3 + 1] = Math.random() * 7 + 0.2;
+      pPos[i * 3 + 2] = (Math.random() - 0.5) * 16;
+    }
+    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+    const pMat = new THREE.PointsMaterial({ color: 0xb794f4, size: 0.045, transparent: true, opacity: 0.45 });
+    const particles = new THREE.Points(pGeo, pMat);
+    scene.add(particles);
+
+    // Lighting Setup (Horror Mode vs Studio Mode)
+    const hemiLight = new THREE.HemisphereLight(0x4b5563, 0x0a090d, 0.42);
+    scene.add(hemiLight);
+
+    const overheadSpot = new THREE.SpotLight(0xdbeafe, 65, 25, Math.PI * 0.28, 0.55, 1.4);
+    overheadSpot.position.set(1.2, 8.2, 3.8);
+    overheadSpot.castShadow = true;
+    overheadSpot.shadow.mapSize.set(1024, 1024);
+    overheadSpot.target.position.set(0, 2.4, 0);
+    scene.add(overheadSpot, overheadSpot.target);
+
+    const rimPurple = new THREE.DirectionalLight(0xa855f7, 2.4);
+    rimPurple.position.set(-4.5, 5.0, -5.5);
+    scene.add(rimPurple);
+
+    const rimWarm = new THREE.DirectionalLight(0xf97316, 0.85);
+    rimWarm.position.set(5.0, 2.5, -3.0);
+    scene.add(rimWarm);
+
+    // Interactive Cursor Flashlight
+    const flashlight = new THREE.SpotLight(0xfff5e0, 55, 22, Math.PI * 0.22, 0.65, 1.3);
+    flashlight.position.set(0, 3.2, 7.5);
+    flashlight.target.position.set(0, 3.2, 0);
+    scene.add(flashlight, flashlight.target);
+
+    let studioMode = false;
+    let isPlaying = true;
+    let autoRotate = false;
+    let animSpeed = 1.0;
+    let mixer = null;
+    let actionsMap = {};
+    let currentAction = null;
+    let currentAnimName = '01_Horror_Idle_Twitch';
+    let modelHeight = 5.3;
+    let headHeight = 4.35;
+
+    // Camera Transition
+    let camLerp = null;
+    function moveCameraTo(pos, target) {
+      camLerp = {
+        fromPos: camera.position.clone(),
+        toPos: new THREE.Vector3(...pos),
+        fromTarget: controls.target.clone(),
+        toTarget: new THREE.Vector3(...target),
+        t: 0,
+      };
+    }
+
+    // Load GLB (local first, fallback to jsDelivr CDN when opened via file://)
+    const gltfLoader = new GLTFLoader();
+    const LOCAL_URL = './assets/Barney_RobloxExact.glb';
+    const CDN_URL = 'https://cdn.jsdelivr.net/gh/CalebCondor/barney-horror-roblox-blender@main/assets/Barney_RobloxExact.glb';
+
+    function onModelLoaded(gltf) {
+      const model = gltf.scene;
+      model.traverse((obj) => {
+        if (obj.isMesh) {
+          obj.castShadow = true;
+          obj.receiveShadow = true;
+          obj.frustumCulled = false;
+        }
+      });
+
+      // Center feet on Y = 0
+      const box = new THREE.Box3().setFromObject(model);
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      model.position.x -= center.x;
+      model.position.z -= center.z;
+      model.position.y -= box.min.y;
+      scene.add(model);
+
+      modelHeight = size.y || 5.3;
+      headHeight = modelHeight * 0.80;
+      controls.target.set(0, modelHeight * 0.48, 0);
+      camera.position.set(-1.9, modelHeight * 0.54, modelHeight * 1.65);
+
+      mixer = new THREE.AnimationMixer(model);
+      for (const clip of gltf.animations) {
+        actionsMap[clip.name] = mixer.clipAction(clip);
+      }
+
+      playAnimation('01_Horror_Idle_Twitch');
+      loaderEl.classList.add('hidden');
+      statusLine.textContent = `Cargado: ${gltf.animations.length} animaciones · 38,400 vértices PBR`;
+    }
+
+    function loadWithFallback(url, isFallback = false) {
+      gltfLoader.load(
+        url,
+        onModelLoaded,
+        (xhr) => {
+          if (xhr.total) {
+            const pct = Math.min(100, Math.round((xhr.loaded / xhr.total) * 100));
+            loaderText.textContent = `Cargando Barney 3D... ${pct}%`;
+          }
+        },
+        (err) => {
+          if (!isFallback) {
+            loaderText.textContent = 'Modo local detectado — cargando desde CDN de GitHub...';
+            loadWithFallback(CDN_URL, true);
+          } else {
+            loaderText.textContent = 'Error cargando el modelo 3D';
+            console.error(err);
+          }
+        }
+      );
+    }
+    loadWithFallback(LOCAL_URL);
+
+    function playAnimation(name) {
+      const next = actionsMap[name];
+      if (!next) return;
+      if (currentAction && currentAction !== next) {
+        currentAction.fadeOut(0.28);
+      }
+      next.reset().fadeIn(0.28).play();
+      next.paused = !isPlaying;
+      currentAction = next;
+      currentAnimName = name;
+
+      // UI Active state & Danger Vignette on Jumpscare
+      document.querySelectorAll('#anim-buttons button').forEach((b) => {
+        b.classList.toggle('active', b.dataset.anim === name);
+      });
+      vignette.classList.toggle('danger', name === '03_Devour_Tentacle_Jumpscare');
+    }
+
+    // Bind Animation Buttons
+    document.querySelectorAll('#anim-buttons button').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        playAnimation(btn.dataset.anim);
+      });
+    });
+
+    // Camera Preset Buttons
+    function setActiveCam(id) {
+      ['cam-full', 'cam-face', 'cam-pov', 'cam-back'].forEach((cid) => {
+        document.getElementById(cid).classList.toggle('active', cid === id);
+      });
+    }
+    document.getElementById('cam-full').addEventListener('click', () => {
+      setActiveCam('cam-full');
+      moveCameraTo([-1.9, modelHeight * 0.54, modelHeight * 1.65], [0, modelHeight * 0.48, 0]);
+    });
+    document.getElementById('cam-face').addEventListener('click', () => {
+      setActiveCam('cam-face');
+      moveCameraTo([0.35, headHeight + 0.08, 3.1], [0, headHeight - 0.05, 0.25]);
+    });
+    document.getElementById('cam-pov').addEventListener('click', () => {
+      setActiveCam('cam-pov');
+      playAnimation('03_Devour_Tentacle_Jumpscare');
+      moveCameraTo([0.0, headHeight - 0.35, 3.35], [0, headHeight - 0.12, 0.35]);
+    });
+    document.getElementById('cam-back').addEventListener('click', () => {
+      setActiveCam('cam-back');
+      moveCameraTo([2.2, modelHeight * 0.54, -modelHeight * 1.65], [0, modelHeight * 0.48, 0]);
+    });
+
+    // Lighting Modes
+    document.getElementById('light-horror').addEventListener('click', () => {
+      studioMode = false;
+      document.getElementById('light-horror').classList.add('active');
+      document.getElementById('light-studio').classList.remove('active');
+      hemiLight.intensity = 0.42;
+      overheadSpot.intensity = 65;
+      flashlight.intensity = 55;
+      scene.fog.density = 0.048;
+      scene.background.setHex(0x05070a);
+    });
+    document.getElementById('light-studio').addEventListener('click', () => {
+      studioMode = true;
+      document.getElementById('light-studio').classList.add('active');
+      document.getElementById('light-horror').classList.remove('active');
+      hemiLight.intensity = 2.0;
+      overheadSpot.intensity = 95;
+      flashlight.intensity = 20;
+      scene.fog.density = 0.012;
+      scene.background.setHex(0x13161c);
+    });
+
+    // Playback Controls
+    const btnPlay = document.getElementById('btn-play');
+    btnPlay.addEventListener('click', () => {
+      isPlaying = !isPlaying;
+      if (currentAction) currentAction.paused = !isPlaying;
+      btnPlay.textContent = isPlaying ? 'Pausar [Espacio]' : 'Reproducir [Espacio]';
+    });
+
+    const btnRotate = document.getElementById('btn-rotate');
+    btnRotate.addEventListener('click', () => {
+      autoRotate = !autoRotate;
+      controls.autoRotate = autoRotate;
+      controls.autoRotateSpeed = 1.6;
+      btnRotate.textContent = autoRotate ? 'Auto-Giro: ON' : 'Auto-Giro: OFF';
+      btnRotate.classList.toggle('active', autoRotate);
+    });
+
+    const speedSlider = document.getElementById('speed-slider');
+    const speedVal = document.getElementById('speed-val');
+    speedSlider.addEventListener('input', () => {
+      animSpeed = parseFloat(speedSlider.value);
+      speedVal.textContent = `${animSpeed.toFixed(1)}x`;
+    });
+
+    // Hide/Show HUD
+    const hudPanel = document.getElementById('hud-panel');
+    const btnShowHud = document.getElementById('btn-show-hud');
+    function toggleHud() {
+      const hidden = hudPanel.classList.toggle('collapsed');
+      btnShowHud.classList.toggle('visible', hidden);
+    }
+    document.getElementById('btn-hide-hud').addEventListener('click', toggleHud);
+    btnShowHud.addEventListener('click', toggleHud);
+
+    // Mouse-tracked Flashlight
+    const mouse = new THREE.Vector2(0, 0);
+    window.addEventListener('pointermove', (e) => {
+      mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+      mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+    });
+
+    // Keyboard Shortcuts
+    const keyToAnim = {
+      '1': '03_Devour_Tentacle_Jumpscare',
+      '2': '01_Horror_Idle_Twitch',
+      '3': '02_Chase_Sprint_Roar',
+      '4': '04_Friendly_Statue',
+      '5': '05_Belly_Hug_Kill',
+      '6': '00_Roblox_Rest',
+    };
+    window.addEventListener('keydown', (e) => {
+      if (keyToAnim[e.key]) playAnimation(keyToAnim[e.key]);
+      if (e.code === 'Space') { e.preventDefault(); btnPlay.click(); }
+      if (e.key.toLowerCase() === 'h') toggleHud();
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Render Loop
+    const clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.1);
+      const t = clock.elapsedTime;
+
+      if (mixer && isPlaying) {
+        mixer.update(dt * animSpeed);
+      }
+
+      if (camLerp) {
+        camLerp.t = Math.min(1, camLerp.t + dt * 2.8);
+        const k = 1 - Math.pow(1 - camLerp.t, 3);
+        camera.position.lerpVectors(camLerp.fromPos, camLerp.toPos, k);
+        controls.target.lerpVectors(camLerp.fromTarget, camLerp.toTarget, k);
+        if (camLerp.t >= 1) camLerp = null;
+      }
+
+      // Flashlight follows camera + cursor aim
+      flashlight.position.copy(camera.position);
+      flashlight.target.position.set(
+        mouse.x * 2.8,
+        Math.max(0.4, controls.target.y + mouse.y * 2.4),
+        0
+      );
+
+      // Subtle horror light flicker + jumpscare shake
+      if (!studioMode) {
+        const flick = Math.sin(t * 17.3) * Math.sin(t * 7.1) > 0.92 ? 0.45 : 1.0;
+        overheadSpot.intensity = 65 * flick;
+      }
+      if (currentAnimName === '03_Devour_Tentacle_Jumpscare' && isPlaying) {
+        camera.position.x += (Math.random() - 0.5) * 0.015;
+        camera.position.y += (Math.random() - 0.5) * 0.015;
+      }
+
+      // Gentle floating dust
+      particles.rotation.y = t * 0.03;
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>

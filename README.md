@@ -1,6 +1,8 @@
 # Purple Dinosaur Mascot Horror — Blender 3D + Roblox Studio World
 
-Proyecto completo de mascota de terror (dinosaurio morado) separado en **2 carpetas principales**:
+🕹️ **[Abrir Visor 3D Interactivo en el Navegador (`index.html`)](https://calebcondor.github.io/barney-horror-roblox-blender/)** — Rota 360°, apunta la linterna con el mouse y prueba las 6 animaciones (incluyendo los 6 tentáculos y cámara 1ª persona).
+
+Proyecto completo de mascota de terror (dinosaurio morado) separado en **2 carpetas principales** + visor web `index.html`:
 
 ## Estructura del Repositorio
 
