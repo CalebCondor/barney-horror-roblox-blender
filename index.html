@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Barney Horror 3D — Visor Interactivo WebGL (Blender + Roblox)</title>
+  <title>Barney Horror 3D — Visor Interactivo WebGL (Blender AgX + Roblox)</title>
   <style>
     :root {
       --bg: #050709;
-      --panel: rgba(10, 12, 16, 0.78);
+      --panel: rgba(10, 12, 16, 0.80);
       --border: rgba(168, 85, 247, 0.28);
       --purple: #a855f7;
       --crimson: #ef4444;
@@ -24,272 +24,104 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
       user-select: none;
     }
-    #canvas-container {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-    }
+    #canvas-container { position: fixed; inset: 0; width: 100vw; height: 100vh; }
     canvas { display: block; width: 100%; height: 100%; }
 
-    /* Horror Vignette & Scanlines */
     #vignette {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background: radial-gradient(circle at center, transparent 48%, rgba(0,0,0,0.82) 100%);
-      transition: background 0.35s ease;
-      z-index: 2;
+      position: fixed; inset: 0; pointer-events: none; z-index: 2;
+      background: radial-gradient(circle at center, transparent 58%, rgba(0,0,0,0.62) 100%);
+      transition: background 0.35s ease, opacity 0.35s ease;
     }
     #vignette.danger {
-      background: radial-gradient(circle at center, transparent 32%, rgba(120, 8, 22, 0.72) 82%, rgba(20, 0, 4, 0.94) 100%);
+      background: radial-gradient(circle at center, transparent 36%, rgba(120, 8, 22, 0.65) 84%, rgba(20, 0, 4, 0.92) 100%);
       animation: pulseDanger 0.55s infinite alternate ease-in-out;
     }
-    @keyframes pulseDanger {
-      from { opacity: 0.78; }
-      to { opacity: 1; }
-    }
-    #scanlines {
-      position: fixed;
-      inset: 0;
-      pointer-events: none;
-      background: repeating-linear-gradient(
-        to bottom,
-        rgba(255,255,255,0.015) 0px,
-        rgba(255,255,255,0.015) 1px,
-        transparent 1px,
-        transparent 3px
-      );
-      z-index: 3;
-      opacity: 0.55;
-    }
+    @keyframes pulseDanger { from { opacity: 0.78; } to { opacity: 1; } }
 
-    /* Loading Overlay */
     #loader {
-      position: fixed;
-      inset: 0;
-      z-index: 50;
+      position: fixed; inset: 0; z-index: 50;
       background: radial-gradient(circle at center, #14091f 0%, #040507 75%);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      transition: opacity 0.5s ease, visibility 0.5s ease;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
     }
     #loader.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
     .spinner {
-      width: 48px;
-      height: 48px;
-      border: 3px solid rgba(168, 85, 247, 0.2);
-      border-top-color: var(--purple);
-      border-radius: 50%;
-      animation: spin 0.9s linear infinite;
+      width: 46px; height: 46px;
+      border: 3px solid rgba(168, 85, 247, 0.2); border-top-color: var(--purple);
+      border-radius: 50%; animation: spin 0.9s linear infinite;
     }
     @keyframes spin { to { transform: rotate(360deg); } }
-    #loader-text { font-size: 14px; letter-spacing: 0.08em; color: #d8b4fe; text-transform: uppercase; }
+    #loader-text { font-size: 13px; letter-spacing: 0.08em; color: #d8b4fe; text-transform: uppercase; }
     #loader-sub { font-size: 12px; color: var(--muted); }
 
-    /* Top Left VHS Header */
     .hud-top-left {
-      position: fixed;
-      top: 18px;
-      left: 20px;
-      z-index: 10;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      pointer-events: none;
+      position: fixed; top: 18px; left: 20px; z-index: 10;
+      display: flex; flex-direction: column; gap: 6px; pointer-events: none;
     }
     .rec-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      letter-spacing: 0.14em;
-      color: #fca5a5;
-      background: rgba(127, 29, 29, 0.35);
-      border: 1px solid rgba(239, 68, 68, 0.45);
-      padding: 4px 10px;
-      border-radius: 999px;
-      width: fit-content;
+      display: inline-flex; align-items: center; gap: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11.5px; letter-spacing: 0.14em;
+      color: #e9d5ff; background: rgba(88, 28, 135, 0.35); border: 1px solid rgba(168, 85, 247, 0.45);
+      padding: 4px 10px; border-radius: 999px; width: fit-content;
     }
-    .rec-dot {
-      width: 8px;
-      height: 8px;
-      border-radius: 50%;
-      background: #ef4444;
-      box-shadow: 0 0 8px #ef4444;
-      animation: blink 1s infinite;
-    }
-    @keyframes blink { 50% { opacity: 0.15; } }
-    .title {
-      font-size: 22px;
-      font-weight: 800;
-      letter-spacing: -0.02em;
-      text-shadow: 0 2px 16px rgba(0,0,0,0.9);
-    }
-    .subtitle {
-      font-size: 12px;
-      color: var(--muted);
-      text-shadow: 0 1px 8px rgba(0,0,0,0.9);
-    }
+    .rec-dot { width: 8px; height: 8px; border-radius: 50%; background: #c084fc; box-shadow: 0 0 8px #a855f7; animation: blink 1.2s infinite; }
+    @keyframes blink { 50% { opacity: 0.25; } }
+    .title { font-size: 21px; font-weight: 800; letter-spacing: -0.02em; text-shadow: 0 2px 16px rgba(0,0,0,0.9); }
+    .subtitle { font-size: 12px; color: var(--muted); text-shadow: 0 1px 8px rgba(0,0,0,0.9); }
 
-    /* Right Control Panel */
     .hud-panel {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      width: 285px;
-      max-height: calc(100vh - 36px);
-      overflow-y: auto;
-      z-index: 15;
-      background: var(--panel);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 14px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      box-shadow: 0 16px 40px rgba(0,0,0,0.65);
-      transition: transform 0.3s ease, opacity 0.3s ease;
+      position: fixed; top: 18px; right: 18px; width: 292px; max-height: calc(100vh - 36px);
+      overflow-y: auto; z-index: 15;
+      background: var(--panel); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 14px; padding: 14px;
+      display: flex; flex-direction: column; gap: 13px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.65); transition: transform 0.3s ease, opacity 0.3s ease;
     }
-    .hud-panel.collapsed {
-      transform: translateX(320px);
-      opacity: 0;
-      pointer-events: none;
-    }
+    .hud-panel.collapsed { transform: translateX(330px); opacity: 0; pointer-events: none; }
     .section-label {
-      font-size: 10px;
-      font-weight: 700;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: #c084fc;
-      margin-bottom: 6px;
+      font-size: 10px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase;
+      color: #c084fc; margin-bottom: 6px;
     }
-    .btn-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 6px;
-    }
-    .btn-grid-2 {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 6px;
-    }
+    .btn-grid { display: grid; grid-template-columns: 1fr; gap: 5px; }
+    .btn-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+    .btn-grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 5px; }
     button {
-      cursor: pointer;
-      border: 1px solid rgba(255,255,255,0.12);
-      background: rgba(255,255,255,0.05);
-      color: var(--text);
-      font-size: 12px;
-      font-weight: 600;
-      padding: 8px 10px;
-      border-radius: 9px;
-      text-align: left;
-      transition: all 0.18s ease;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 6px;
+      cursor: pointer; border: 1px solid rgba(255,255,255,0.12); background: rgba(255,255,255,0.05);
+      color: var(--text); font-size: 11.5px; font-weight: 600; padding: 7.5px 9px; border-radius: 9px;
+      text-align: left; transition: all 0.18s ease; display: flex; align-items: center; justify-content: space-between; gap: 6px;
     }
-    button:hover {
-      background: rgba(168, 85, 247, 0.18);
-      border-color: rgba(168, 85, 247, 0.55);
-    }
+    button:hover { background: rgba(168, 85, 247, 0.18); border-color: rgba(168, 85, 247, 0.55); }
     button.active {
-      background: rgba(168, 85, 247, 0.32);
-      border-color: #c084fc;
-      color: #fff;
+      background: rgba(168, 85, 247, 0.34); border-color: #c084fc; color: #fff;
       box-shadow: 0 0 14px rgba(168, 85, 247, 0.35);
     }
-    button.danger-btn {
-      background: rgba(185, 28, 28, 0.28);
-      border-color: rgba(239, 68, 68, 0.6);
-      color: #fecaca;
-    }
+    button.danger-btn { background: rgba(185, 28, 28, 0.28); border-color: rgba(239, 68, 68, 0.6); color: #fecaca; }
     button.danger-btn:hover, button.danger-btn.active {
-      background: rgba(220, 38, 38, 0.52);
-      border-color: #f87171;
-      color: #fff;
-      box-shadow: 0 0 18px rgba(239, 68, 68, 0.48);
+      background: rgba(220, 38, 38, 0.52); border-color: #f87171; color: #fff; box-shadow: 0 0 18px rgba(239, 68, 68, 0.45);
     }
-    .btn-grid-2 button { justify-content: center; text-align: center; font-size: 11.5px; padding: 7px 6px; }
-    .tag {
-      font-size: 10px;
-      opacity: 0.72;
-      font-family: ui-monospace, monospace;
-    }
+    .btn-grid-2 button, .btn-grid-3 button { justify-content: center; text-align: center; padding: 7px 5px; font-size: 11px; }
+    .tag { font-size: 10px; opacity: 0.7; font-family: ui-monospace, monospace; }
 
-    .row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      font-size: 12px;
-      color: #d1d5db;
-    }
-    input[type="range"] {
-      width: 120px;
-      accent-color: var(--purple);
-    }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: #d1d5db; }
+    input[type="range"] { width: 120px; accent-color: var(--purple); }
 
-    /* Bottom Bar */
     .hud-bottom {
-      position: fixed;
-      bottom: 16px;
-      left: 20px;
-      right: 20px;
-      z-index: 12;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      pointer-events: none;
-      gap: 12px;
-      flex-wrap: wrap;
+      position: fixed; bottom: 16px; left: 20px; right: 20px; z-index: 12;
+      display: flex; align-items: center; justify-content: space-between; pointer-events: none; gap: 12px; flex-wrap: wrap;
     }
     .hint {
-      pointer-events: auto;
-      font-size: 11.5px;
-      color: var(--muted);
-      background: rgba(8, 10, 14, 0.72);
-      border: 1px solid rgba(255,255,255,0.1);
-      padding: 6px 12px;
-      border-radius: 999px;
-      backdrop-filter: blur(8px);
+      pointer-events: auto; font-size: 11.5px; color: var(--muted);
+      background: rgba(8, 10, 14, 0.74); border: 1px solid rgba(255,255,255,0.1);
+      padding: 6px 12px; border-radius: 999px; backdrop-filter: blur(8px);
     }
-    .links {
-      pointer-events: auto;
-      display: flex;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .links { pointer-events: auto; display: flex; gap: 8px; flex-wrap: wrap; }
     .links a, .toggle-hud-btn {
-      font-size: 11.5px;
-      font-weight: 600;
-      color: #e9d5ff;
-      text-decoration: none;
-      background: rgba(16, 12, 24, 0.78);
-      border: 1px solid rgba(168, 85, 247, 0.35);
-      padding: 6px 12px;
-      border-radius: 999px;
-      backdrop-filter: blur(8px);
-      transition: all 0.2s;
+      font-size: 11.5px; font-weight: 600; color: #e9d5ff; text-decoration: none;
+      background: rgba(16, 12, 24, 0.78); border: 1px solid rgba(168, 85, 247, 0.35);
+      padding: 6px 12px; border-radius: 999px; backdrop-filter: blur(8px); transition: all 0.2s;
     }
-    .links a:hover, .toggle-hud-btn:hover {
-      background: rgba(168, 85, 247, 0.3);
-      border-color: #c084fc;
-    }
-    .toggle-hud-btn {
-      position: fixed;
-      top: 18px;
-      right: 18px;
-      z-index: 14;
-      display: none;
-    }
+    .links a:hover, .toggle-hud-btn:hover { background: rgba(168, 85, 247, 0.3); border-color: #c084fc; }
+    .toggle-hud-btn { position: fixed; top: 18px; right: 18px; z-index: 14; display: none; }
     .toggle-hud-btn.visible { display: inline-flex; }
 
     @media (max-width: 720px) {
@@ -310,45 +142,33 @@
 <body>
   <div id="canvas-container"></div>
   <div id="vignette"></div>
-  <div id="scanlines"></div>
 
   <div id="loader">
     <div class="spinner"></div>
-    <div id="loader-text">Cargando Barney 3D Exacto...</div>
-    <div id="loader-sub">15 MeshParts PBR · 77 Huesos · 6 Tentáculos · 6 Animaciones</div>
+    <div id="loader-text">Cargando Blender AgX 3D...</div>
+    <div id="loader-sub">PBR sin deformación de normales · IBL · Animaciones</div>
   </div>
 
   <div class="hud-top-left">
-    <div class="rec-badge"><span class="rec-dot"></span> CAM-04 // BARNEY (BETA) 3D</div>
-    <div class="title">Purple Dino Mascot Horror</div>
-    <div class="subtitle" id="status-line">Modelo 1:1 Roblox Studio → Blender 5.3 → WebGL</div>
+    <div class="rec-badge"><span class="rec-dot"></span> BLENDER 5.3 AgX // WEBGL</div>
+    <div class="title">Barney Horror 3D</div>
+    <div class="subtitle" id="status-line">Cargando modelo...</div>
   </div>
 
   <button class="toggle-hud-btn" id="btn-show-hud">Mostrar Panel [H]</button>
 
   <aside class="hud-panel" id="hud-panel">
     <div>
-      <div class="section-label">Animaciones (6)</div>
-      <div class="btn-grid" id="anim-buttons">
-        <button data-anim="03_Devour_Tentacle_Jumpscare" class="danger-btn">
-          <span>6 Tentáculos / Jumpscare</span><span class="tag">[1]</span>
-        </button>
-        <button data-anim="01_Horror_Idle_Twitch" class="active">
-          <span>Idle + Head Twitch</span><span class="tag">[2]</span>
-        </button>
-        <button data-anim="02_Chase_Sprint_Roar">
-          <span>Chase Sprint Roar</span><span class="tag">[3]</span>
-        </button>
-        <button data-anim="04_Friendly_Statue">
-          <span>Friendly Statue Wave</span><span class="tag">[4]</span>
-        </button>
-        <button data-anim="05_Belly_Hug_Kill">
-          <span>Belly Hug Kill</span><span class="tag">[5]</span>
-        </button>
-        <button data-anim="00_Roblox_Rest">
-          <span>Rest Pose (Roblox 1:1)</span><span class="tag">[6]</span>
-        </button>
+      <div class="section-label">Modelo 3D (.blend)</div>
+      <div class="btn-grid-2">
+        <button id="model-roblox" class="active">Roblox Exacto</button>
+        <button id="model-sculpt">Esculpido Cola</button>
       </div>
+    </div>
+
+    <div>
+      <div class="section-label">Animaciones</div>
+      <div class="btn-grid" id="anim-buttons"></div>
     </div>
 
     <div>
@@ -357,15 +177,16 @@
         <button id="cam-full" class="active">Cuerpo 360°</button>
         <button id="cam-face">Rostro Close-Up</button>
         <button id="cam-pov" class="danger-btn">1ª Persona POV</button>
-        <button id="cam-back">Espalda</button>
+        <button id="cam-back">Espalda / Cola</button>
       </div>
     </div>
 
     <div>
       <div class="section-label">Iluminación</div>
-      <div class="btn-grid-2">
-        <button id="light-horror" class="active">Linterna Terror</button>
-        <button id="light-studio">Estudio Claro</button>
+      <div class="btn-grid-3">
+        <button id="light-eevee" class="active">Blender AgX</button>
+        <button id="light-horror">Linterna</button>
+        <button id="light-studio">Claro</button>
       </div>
     </div>
 
@@ -387,11 +208,11 @@
   </aside>
 
   <div class="hud-bottom">
-    <div class="hint">Arrastra para rotar 360° · Rueda para zoom · Mueve el mouse para apuntar la linterna</div>
+    <div class="hint">Arrastra para rotar 360° · Rueda para zoom · Teclas [1]–[6] cambian animación</div>
     <div class="links">
       <a href="https://github.com/CalebCondor/barney-horror-roblox-blender" target="_blank" rel="noopener">GitHub Repo</a>
-      <a href="./01-barney-blender-renders/exports/Barney_RobloxExact.blend" download>Descargar .blend</a>
-      <a href="./assets/Barney_RobloxExact.glb" download>Descargar .glb</a>
+      <a href="./01-barney-blender-renders/exports/Barney_RobloxExact.blend" download>Barney_RobloxExact.blend</a>
+      <a href="./01-barney-blender-renders/exports/PurpleDinoMascot.blend" download>PurpleDinoMascot.blend</a>
       <a href="https://www.roblox.com/games/129673815732405" target="_blank" rel="noopener">Roblox World</a>
     </div>
   </div>
@@ -400,101 +221,126 @@
     import * as THREE from 'three';
     import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
     import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
     const container = document.getElementById('canvas-container');
     const loaderEl = document.getElementById('loader');
     const loaderText = document.getElementById('loader-text');
     const vignette = document.getElementById('vignette');
     const statusLine = document.getElementById('status-line');
+    const animButtonsWrap = document.getElementById('anim-buttons');
 
-    // Scene & Renderer
+    // Scene & Renderer matching Blender 5.3 EEVEE AgX
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x05070a);
-    scene.fog = new THREE.FogExp2(0x05080c, 0.048);
+    scene.background = new THREE.Color(0x06080b);
+    scene.fog = new THREE.FogExp2(0x06080b, 0.022);
 
-    const camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 100);
-    camera.position.set(-1.6, 3.0, 8.2);
+    const camera = new THREE.PerspectiveCamera(40, window.innerWidth / window.innerHeight, 0.08, 100);
+    camera.position.set(-2.1, 2.7, 9.0);
 
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.AgXToneMapping;
+    renderer.toneMappingExposure = 1.08;
     container.appendChild(renderer.domElement);
+
+    // PMREM IBL Environment (matches Blender soft specular & shadow fill)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    scene.environmentIntensity = 0.42;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.06;
     controls.target.set(0, 2.55, 0);
-    controls.minDistance = 1.6;
+    controls.minDistance = 1.2;
     controls.maxDistance = 18;
     controls.maxPolarAngle = Math.PI * 0.495;
 
-    // Wet Dark Floor
-    const floorGeo = new THREE.CircleGeometry(22, 64);
+    // Dark Reflective Studio Floor (matches Blender HorrorFloor)
+    const floorGeo = new THREE.CircleGeometry(24, 64);
     const floorMat = new THREE.MeshStandardMaterial({
-      color: 0x0b0e12,
-      roughness: 0.34,
-      metalness: 0.15,
+      color: 0x090b0d,
+      roughness: 0.28,
+      metalness: 0.08,
     });
     const floor = new THREE.Mesh(floorGeo, floorMat);
     floor.rotation.x = -Math.PI / 2;
     floor.receiveShadow = true;
     scene.add(floor);
 
-    // Subtle Horror Dust Particles
-    const pCount = 220;
-    const pGeo = new THREE.BufferGeometry();
-    const pPos = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount; i++) {
-      pPos[i * 3] = (Math.random() - 0.5) * 16;
-      pPos[i * 3 + 1] = Math.random() * 7 + 0.2;
-      pPos[i * 3 + 2] = (Math.random() - 0.5) * 16;
-    }
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({ color: 0xb794f4, size: 0.045, transparent: true, opacity: 0.45 });
-    const particles = new THREE.Points(pGeo, pMat);
-    scene.add(particles);
-
-    // Lighting Setup (Horror Mode vs Studio Mode)
-    const hemiLight = new THREE.HemisphereLight(0x4b5563, 0x0a090d, 0.42);
+    // Exact 4-Light Blender EEVEE Setup (converted from Blender Z-up -> Three.js Y-up)
+    const hemiLight = new THREE.HemisphereLight(0xb8c7d4, 0x16141a, 0.55);
     scene.add(hemiLight);
 
-    const overheadSpot = new THREE.SpotLight(0xdbeafe, 65, 25, Math.PI * 0.28, 0.55, 1.4);
-    overheadSpot.position.set(1.2, 8.2, 3.8);
-    overheadSpot.castShadow = true;
-    overheadSpot.shadow.mapSize.set(1024, 1024);
-    overheadSpot.target.position.set(0, 2.4, 0);
-    scene.add(overheadSpot, overheadSpot.target);
+    // Key_HorrorSpot: Blender (1.2, -4.5, 6.2) -> Three (1.2, 6.2, 4.5)
+    const keySpot = new THREE.SpotLight(0xf3faff, 130, 32, Math.PI * 0.30, 0.48, 1.5);
+    keySpot.position.set(1.2, 6.8, 4.8);
+    keySpot.castShadow = true;
+    keySpot.shadow.mapSize.set(1024, 1024);
+    keySpot.shadow.bias = -0.0005;
+    keySpot.target.position.set(0, 2.6, 0);
+    scene.add(keySpot, keySpot.target);
 
-    const rimPurple = new THREE.DirectionalLight(0xa855f7, 2.4);
-    rimPurple.position.set(-4.5, 5.0, -5.5);
+    // Fill_ColdFront: Blender (-2.6, -4.2, 2.8) -> Three (-2.6, 2.8, 4.2)
+    const fillFront = new THREE.DirectionalLight(0xb8dbf2, 1.15);
+    fillFront.position.set(-2.6, 3.0, 4.5);
+    scene.add(fillFront);
+
+    // Rim_PurpleBack: Blender (2.8, 3.6, 4.4) -> Three (2.8, 4.4, -3.6)
+    const rimPurple = new THREE.DirectionalLight(0xd98cff, 1.9);
+    rimPurple.position.set(2.8, 4.6, -3.8);
     scene.add(rimPurple);
 
-    const rimWarm = new THREE.DirectionalLight(0xf97316, 0.85);
-    rimWarm.position.set(5.0, 2.5, -3.0);
+    // Rim_WarmSide: Blender (-3.2, 2.0, 2.2) -> Three (-3.2, 2.2, -2.0)
+    const rimWarm = new THREE.DirectionalLight(0xffa661, 0.85);
+    rimWarm.position.set(-3.4, 2.4, -2.2);
     scene.add(rimWarm);
 
-    // Interactive Cursor Flashlight
-    const flashlight = new THREE.SpotLight(0xfff5e0, 55, 22, Math.PI * 0.22, 0.65, 1.3);
+    // Interactive Cursor Flashlight (active in Linterna mode)
+    const flashlight = new THREE.SpotLight(0xfff5e0, 0, 24, Math.PI * 0.22, 0.6, 1.3);
     flashlight.position.set(0, 3.2, 7.5);
-    flashlight.target.position.set(0, 3.2, 0);
+    flashlight.target.position.set(0, 3.0, 0);
     scene.add(flashlight, flashlight.target);
 
-    let studioMode = false;
+    // State
+    const MODELS = {
+      roblox: {
+        label: 'Barney Roblox Exacto (1:1)',
+        local: './assets/Barney_RobloxExact.glb?v=2',
+        cdn: 'https://raw.githubusercontent.com/CalebCondor/barney-horror-roblox-blender/main/assets/Barney_RobloxExact.glb?v=2',
+        defaultAnim: '00_Roblox_Rest',
+        jumpscareAnim: '03_Devour_Tentacle_Jumpscare',
+        addBumpFromColor: true,
+      },
+      sculpt: {
+        label: 'Barney Esculpido + Cola (Blender)',
+        local: './assets/PurpleDinoMascot.glb?v=2',
+        cdn: 'https://raw.githubusercontent.com/CalebCondor/barney-horror-roblox-blender/main/assets/PurpleDinoMascot.glb?v=2',
+        defaultAnim: '01_Idle_Uncanny',
+        jumpscareAnim: '07_Devour_Jumpscare',
+        addBumpFromColor: false,
+      }
+    };
+
+    let activeModelKey = 'roblox';
+    let currentRoot = null;
+    let mixer = null;
+    let actionsMap = {};
+    let actionOrder = [];
+    let currentAction = null;
+    let currentAnimName = '';
     let isPlaying = true;
     let autoRotate = false;
     let animSpeed = 1.0;
-    let mixer = null;
-    let actionsMap = {};
-    let currentAction = null;
-    let currentAnimName = '01_Horror_Idle_Twitch';
+    let lightMode = 'eevee'; // 'eevee' | 'horror' | 'studio'
     let modelHeight = 5.3;
     let headHeight = 4.35;
 
-    // Camera Transition
     let camLerp = null;
     function moveCameraTo(pos, target) {
       camLerp = {
@@ -506,94 +352,153 @@
       };
     }
 
-    // Load GLB (local first, fallback to jsDelivr CDN when opened via file://)
     const gltfLoader = new GLTFLoader();
-    const LOCAL_URL = './assets/Barney_RobloxExact.glb';
-    const CDN_URL = 'https://cdn.jsdelivr.net/gh/CalebCondor/barney-horror-roblox-blender@main/assets/Barney_RobloxExact.glb';
 
-    function onModelLoaded(gltf) {
-      const model = gltf.scene;
-      model.traverse((obj) => {
-        if (obj.isMesh) {
-          obj.castShadow = true;
-          obj.receiveShadow = true;
-          obj.frustumCulled = false;
+    function niceLabel(name) {
+      return name.replace(/^\d+_/, '').replace(/_/g, ' ');
+    }
+
+    function loadModel(key) {
+      activeModelKey = key;
+      const cfg = MODELS[key];
+      document.getElementById('model-roblox').classList.toggle('active', key === 'roblox');
+      document.getElementById('model-sculpt').classList.toggle('active', key === 'sculpt');
+
+      loaderEl.classList.remove('hidden');
+      loaderText.textContent = `Cargando ${cfg.label}...`;
+
+      if (currentRoot) {
+        scene.remove(currentRoot);
+        currentRoot = null;
+      }
+      if (mixer) {
+        mixer.stopAllAction();
+        mixer = null;
+      }
+      actionsMap = {};
+      actionOrder = [];
+      currentAction = null;
+
+      function onLoaded(gltf) {
+        const model = gltf.scene;
+        model.traverse((obj) => {
+          if (obj.isMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            obj.frustumCulled = false;
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            for (const m of mats) {
+              if (!m) continue;
+              // Apply subtle height bump from ColorMap (real bumpMap, NOT corrupted normalMap)
+              if (cfg.addBumpFromColor && m.map && !m.name.includes('Tentacle')) {
+                m.bumpMap = m.map;
+                m.bumpScale = 0.012;
+                m.roughness = 0.92;
+                m.metalness = 0.0;
+              }
+              if (m.name && m.name.includes('Tentacle')) {
+                m.roughness = 0.14;
+                m.metalness = 0.05;
+              }
+              m.needsUpdate = true;
+            }
+          }
+        });
+
+        // Normalize scale to ~5.3m height & rest feet at Y = 0
+        const rawBox = new THREE.Box3().setFromObject(model);
+        const rawSize = rawBox.getSize(new THREE.Vector3());
+        if (rawSize.y > 0.01) {
+          const targetH = 5.3;
+          const s = targetH / rawSize.y;
+          model.scale.multiplyScalar(s);
         }
-      });
+        model.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(model);
+        const size = box.getSize(new THREE.Vector3());
+        const center = box.getCenter(new THREE.Vector3());
+        model.position.x -= center.x;
+        model.position.z -= center.z;
+        model.position.y -= box.min.y;
 
-      // Center feet on Y = 0
-      const box = new THREE.Box3().setFromObject(model);
-      const size = box.getSize(new THREE.Vector3());
-      const center = box.getCenter(new THREE.Vector3());
-      model.position.x -= center.x;
-      model.position.z -= center.z;
-      model.position.y -= box.min.y;
-      scene.add(model);
+        scene.add(model);
+        currentRoot = model;
 
-      modelHeight = size.y || 5.3;
-      headHeight = modelHeight * 0.80;
-      controls.target.set(0, modelHeight * 0.48, 0);
-      camera.position.set(-1.9, modelHeight * 0.54, modelHeight * 1.65);
+        modelHeight = size.y || 5.3;
+        headHeight = modelHeight * 0.80;
+        controls.target.set(0, modelHeight * 0.49, 0);
+        camera.position.set(-2.1, modelHeight * 0.50, modelHeight * 1.72);
 
-      mixer = new THREE.AnimationMixer(model);
-      for (const clip of gltf.animations) {
-        actionsMap[clip.name] = mixer.clipAction(clip);
+        mixer = new THREE.AnimationMixer(model);
+        animButtonsWrap.innerHTML = '';
+
+        // Sort animations nicely so Jumpscare/Devour is highlighted
+        const clips = [...gltf.animations].sort((a, b) => a.name.localeCompare(b.name));
+        clips.forEach((clip, idx) => {
+          actionsMap[clip.name] = mixer.clipAction(clip);
+          actionOrder.push(clip.name);
+          const btn = document.createElement('button');
+          btn.dataset.anim = clip.name;
+          if (/devour|jumpscare|tentacle/i.test(clip.name)) btn.classList.add('danger-btn');
+          const keyHint = idx < 9 ? `[${idx + 1}]` : '';
+          btn.innerHTML = `<span>${niceLabel(clip.name)}</span><span class="tag">${keyHint}</span>`;
+          btn.addEventListener('click', () => playAnimation(clip.name));
+          animButtonsWrap.appendChild(btn);
+        });
+
+        const startAnim = actionsMap[cfg.defaultAnim] ? cfg.defaultAnim : actionOrder[0];
+        if (startAnim) playAnimation(startAnim);
+
+        loaderEl.classList.add('hidden');
+        statusLine.textContent = `${cfg.label} · ${clips.length} animaciones · Blender AgX`;
       }
 
-      playAnimation('01_Horror_Idle_Twitch');
-      loaderEl.classList.add('hidden');
-      statusLine.textContent = `Cargado: ${gltf.animations.length} animaciones · 38,400 vértices PBR`;
-    }
-
-    function loadWithFallback(url, isFallback = false) {
-      gltfLoader.load(
-        url,
-        onModelLoaded,
-        (xhr) => {
-          if (xhr.total) {
-            const pct = Math.min(100, Math.round((xhr.loaded / xhr.total) * 100));
-            loaderText.textContent = `Cargando Barney 3D... ${pct}%`;
+      function tryLoad(url, isFallback = false) {
+        gltfLoader.load(
+          url,
+          onLoaded,
+          (xhr) => {
+            if (xhr.total) {
+              const pct = Math.min(100, Math.round((xhr.loaded / xhr.total) * 100));
+              loaderText.textContent = `Cargando ${cfg.label}... ${pct}%`;
+            }
+          },
+          (err) => {
+            if (!isFallback) {
+              loaderText.textContent = 'Modo local — cargando desde CDN de GitHub...';
+              tryLoad(cfg.cdn, true);
+            } else {
+              loaderText.textContent = 'Error cargando modelo 3D';
+              console.error(err);
+            }
           }
-        },
-        (err) => {
-          if (!isFallback) {
-            loaderText.textContent = 'Modo local detectado — cargando desde CDN de GitHub...';
-            loadWithFallback(CDN_URL, true);
-          } else {
-            loaderText.textContent = 'Error cargando el modelo 3D';
-            console.error(err);
-          }
-        }
-      );
+        );
+      }
+      tryLoad(cfg.local);
     }
-    loadWithFallback(LOCAL_URL);
 
     function playAnimation(name) {
       const next = actionsMap[name];
       if (!next) return;
       if (currentAction && currentAction !== next) {
-        currentAction.fadeOut(0.28);
+        currentAction.fadeOut(0.25);
       }
-      next.reset().fadeIn(0.28).play();
+      next.reset().fadeIn(0.25).play();
       next.paused = !isPlaying;
       currentAction = next;
       currentAnimName = name;
 
-      // UI Active state & Danger Vignette on Jumpscare
       document.querySelectorAll('#anim-buttons button').forEach((b) => {
         b.classList.toggle('active', b.dataset.anim === name);
       });
-      vignette.classList.toggle('danger', name === '03_Devour_Tentacle_Jumpscare');
+      vignette.classList.toggle('danger', /devour|jumpscare/i.test(name));
     }
 
-    // Bind Animation Buttons
-    document.querySelectorAll('#anim-buttons button').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        playAnimation(btn.dataset.anim);
-      });
-    });
+    // Model Switcher
+    document.getElementById('model-roblox').addEventListener('click', () => loadModel('roblox'));
+    document.getElementById('model-sculpt').addEventListener('click', () => loadModel('sculpt'));
 
-    // Camera Preset Buttons
+    // Camera Presets
     function setActiveCam(id) {
       ['cam-full', 'cam-face', 'cam-pov', 'cam-back'].forEach((cid) => {
         document.getElementById(cid).classList.toggle('active', cid === id);
@@ -601,43 +506,64 @@
     }
     document.getElementById('cam-full').addEventListener('click', () => {
       setActiveCam('cam-full');
-      moveCameraTo([-1.9, modelHeight * 0.54, modelHeight * 1.65], [0, modelHeight * 0.48, 0]);
+      moveCameraTo([-2.1, modelHeight * 0.50, modelHeight * 1.72], [0, modelHeight * 0.49, 0]);
     });
     document.getElementById('cam-face').addEventListener('click', () => {
       setActiveCam('cam-face');
-      moveCameraTo([0.35, headHeight + 0.08, 3.1], [0, headHeight - 0.05, 0.25]);
+      moveCameraTo([0.35, headHeight + 0.06, 3.35], [0, headHeight - 0.05, 0.2]);
     });
     document.getElementById('cam-pov').addEventListener('click', () => {
       setActiveCam('cam-pov');
-      playAnimation('03_Devour_Tentacle_Jumpscare');
-      moveCameraTo([0.0, headHeight - 0.35, 3.35], [0, headHeight - 0.12, 0.35]);
+      const jAnim = MODELS[activeModelKey].jumpscareAnim;
+      if (actionsMap[jAnim]) playAnimation(jAnim);
+      moveCameraTo([0.0, headHeight - 0.25, 3.6], [0, headHeight - 0.1, 0.35]);
     });
     document.getElementById('cam-back').addEventListener('click', () => {
       setActiveCam('cam-back');
-      moveCameraTo([2.2, modelHeight * 0.54, -modelHeight * 1.65], [0, modelHeight * 0.48, 0]);
+      moveCameraTo([2.6, modelHeight * 0.50, -modelHeight * 1.70], [0, modelHeight * 0.49, 0]);
     });
 
-    // Lighting Modes
-    document.getElementById('light-horror').addEventListener('click', () => {
-      studioMode = false;
-      document.getElementById('light-horror').classList.add('active');
-      document.getElementById('light-studio').classList.remove('active');
-      hemiLight.intensity = 0.42;
-      overheadSpot.intensity = 65;
-      flashlight.intensity = 55;
-      scene.fog.density = 0.048;
-      scene.background.setHex(0x05070a);
-    });
-    document.getElementById('light-studio').addEventListener('click', () => {
-      studioMode = true;
-      document.getElementById('light-studio').classList.add('active');
-      document.getElementById('light-horror').classList.remove('active');
-      hemiLight.intensity = 2.0;
-      overheadSpot.intensity = 95;
-      flashlight.intensity = 20;
-      scene.fog.density = 0.012;
-      scene.background.setHex(0x13161c);
-    });
+    // Lighting Presets
+    function setLightMode(mode) {
+      lightMode = mode;
+      ['eevee', 'horror', 'studio'].forEach((m) => {
+        document.getElementById(`light-${m}`).classList.toggle('active', m === mode);
+      });
+      if (mode === 'eevee') {
+        scene.environmentIntensity = 0.42;
+        hemiLight.intensity = 0.55;
+        keySpot.intensity = 130;
+        fillFront.intensity = 1.15;
+        rimPurple.intensity = 1.9;
+        rimWarm.intensity = 0.85;
+        flashlight.intensity = 0;
+        scene.fog.density = 0.022;
+        scene.background.setHex(0x06080b);
+      } else if (mode === 'horror') {
+        scene.environmentIntensity = 0.18;
+        hemiLight.intensity = 0.22;
+        keySpot.intensity = 55;
+        fillFront.intensity = 0.25;
+        rimPurple.intensity = 1.6;
+        rimWarm.intensity = 0.45;
+        flashlight.intensity = 70;
+        scene.fog.density = 0.045;
+        scene.background.setHex(0x040507);
+      } else {
+        scene.environmentIntensity = 0.95;
+        hemiLight.intensity = 1.35;
+        keySpot.intensity = 120;
+        fillFront.intensity = 1.6;
+        rimPurple.intensity = 1.0;
+        rimWarm.intensity = 0.7;
+        flashlight.intensity = 0;
+        scene.fog.density = 0.006;
+        scene.background.setHex(0x161920);
+      }
+    }
+    document.getElementById('light-eevee').addEventListener('click', () => setLightMode('eevee'));
+    document.getElementById('light-horror').addEventListener('click', () => setLightMode('horror'));
+    document.getElementById('light-studio').addEventListener('click', () => setLightMode('studio'));
 
     // Playback Controls
     const btnPlay = document.getElementById('btn-play');
@@ -663,7 +589,6 @@
       speedVal.textContent = `${animSpeed.toFixed(1)}x`;
     });
 
-    // Hide/Show HUD
     const hudPanel = document.getElementById('hud-panel');
     const btnShowHud = document.getElementById('btn-show-hud');
     function toggleHud() {
@@ -673,24 +598,15 @@
     document.getElementById('btn-hide-hud').addEventListener('click', toggleHud);
     btnShowHud.addEventListener('click', toggleHud);
 
-    // Mouse-tracked Flashlight
     const mouse = new THREE.Vector2(0, 0);
     window.addEventListener('pointermove', (e) => {
       mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
       mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
     });
 
-    // Keyboard Shortcuts
-    const keyToAnim = {
-      '1': '03_Devour_Tentacle_Jumpscare',
-      '2': '01_Horror_Idle_Twitch',
-      '3': '02_Chase_Sprint_Roar',
-      '4': '04_Friendly_Statue',
-      '5': '05_Belly_Hug_Kill',
-      '6': '00_Roblox_Rest',
-    };
     window.addEventListener('keydown', (e) => {
-      if (keyToAnim[e.key]) playAnimation(keyToAnim[e.key]);
+      const n = parseInt(e.key, 10);
+      if (n >= 1 && n <= actionOrder.length) playAnimation(actionOrder[n - 1]);
       if (e.code === 'Space') { e.preventDefault(); btnPlay.click(); }
       if (e.key.toLowerCase() === 'h') toggleHud();
     });
@@ -701,16 +617,16 @@
       renderer.setSize(window.innerWidth, window.innerHeight);
     });
 
-    // Render Loop
+    // Boot default model
+    loadModel('roblox');
+
     const clock = new THREE.Clock();
     function animate() {
       requestAnimationFrame(animate);
       const dt = Math.min(clock.getDelta(), 0.1);
       const t = clock.elapsedTime;
 
-      if (mixer && isPlaying) {
-        mixer.update(dt * animSpeed);
-      }
+      if (mixer && isPlaying) mixer.update(dt * animSpeed);
 
       if (camLerp) {
         camLerp.t = Math.min(1, camLerp.t + dt * 2.8);
@@ -720,26 +636,16 @@
         if (camLerp.t >= 1) camLerp = null;
       }
 
-      // Flashlight follows camera + cursor aim
-      flashlight.position.copy(camera.position);
-      flashlight.target.position.set(
-        mouse.x * 2.8,
-        Math.max(0.4, controls.target.y + mouse.y * 2.4),
-        0
-      );
-
-      // Subtle horror light flicker + jumpscare shake
-      if (!studioMode) {
-        const flick = Math.sin(t * 17.3) * Math.sin(t * 7.1) > 0.92 ? 0.45 : 1.0;
-        overheadSpot.intensity = 65 * flick;
+      if (lightMode === 'horror') {
+        flashlight.position.copy(camera.position);
+        flashlight.target.position.set(
+          mouse.x * 2.8,
+          Math.max(0.4, controls.target.y + mouse.y * 2.4),
+          0
+        );
+        const flick = Math.sin(t * 17.3) * Math.sin(t * 7.1) > 0.93 ? 0.45 : 1.0;
+        keySpot.intensity = 55 * flick;
       }
-      if (currentAnimName === '03_Devour_Tentacle_Jumpscare' && isPlaying) {
-        camera.position.x += (Math.random() - 0.5) * 0.015;
-        camera.position.y += (Math.random() - 0.5) * 0.015;
-      }
-
-      // Gentle floating dust
-      particles.rotation.y = t * 0.03;
 
       controls.update();
       renderer.render(scene, camera);
