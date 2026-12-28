@@ -218,19 +218,19 @@ tentacleFolder.Name = "ThroatTentacles"
 tentacleFolder.Parent = model
 
 local NUM_TENTACLES = 6
-local NUM_SEGS = 12
+local NUM_SEGS = 16
 local tentacleSegs: { { { cyl: Part, bead: Part } } } = {}
 local tentacleTipEmitters: { ParticleEmitter } = {}
 
 for t = 1, NUM_TENTACLES do
 	local chain = {}
 	for s = 1, NUM_SEGS do
-		local col = if (s % 2 == 0) then Color3.fromRGB(24, 5, 32) else Color3.fromRGB(48, 10, 58)
+		local col = Color3.fromRGB(44, 10, 62)
 		local cyl = Instance.new("Part")
 		cyl.Shape = Enum.PartType.Cylinder
 		cyl.Color = col
 		cyl.Material = Enum.Material.SmoothPlastic
-		cyl.Reflectance = 0.34
+		cyl.Reflectance = 0.50
 		cyl.Anchored = true
 		cyl.CanCollide = false
 		cyl.CanQuery = false
@@ -239,9 +239,9 @@ for t = 1, NUM_TENTACLES do
 
 		local bead = Instance.new("Part")
 		bead.Shape = Enum.PartType.Ball
-		bead.Color = Color3.fromRGB(36, 7, 46)
+		bead.Color = col
 		bead.Material = Enum.Material.SmoothPlastic
-		bead.Reflectance = 0.36
+		bead.Reflectance = 0.50
 		bead.Anchored = true
 		bead.CanCollide = false
 		bead.CanQuery = false
@@ -299,7 +299,10 @@ RunService.Heartbeat:Connect(function(dt)
 
 	local now = os.clock()
 	local originPart = if tentacleMode == "BellyRip" then upperTorso else head
-	local originOffset = if tentacleMode == "BellyRip" then CFrame.new(0, -0.9, -3.45) else CFrame.new(0, -1.1, -3.05)
+	local originOffset = if tentacleMode == "BellyRip"
+		then CFrame.new(0, -0.9, -3.45)
+		elseif tentacleMode == "MouthCage" then CFrame.new(0, -2.18, -1.55)
+		else CFrame.new(0, -1.1, -3.05)
 	local originPos = (originPart.CFrame * originOffset).Position
 	local fwd = originPart.CFrame.LookVector
 	local right = originPart.CFrame.RightVector
@@ -312,30 +315,36 @@ RunService.Heartbeat:Connect(function(dt)
 	}
 
 	for t = 1, NUM_TENTACLES do
-		tentacleTipEmitters[t].Enabled = (tentacleExtend > 0.4)
+		local tExt = if tentacleMode == "MouthCage"
+			then math.clamp(tentacleExtend * 1.25 - (t - 1) * 0.05, 0, 1)
+			else tentacleExtend
+		tentacleTipEmitters[t].Enabled = (tExt > 0.4)
 		local off = cageOffsets[t]
 		local waveA = math.sin(now * 10.5 + t * 1.3) * 0.9
 		local waveB = math.cos(now * 9.2 + t * 1.7) * 0.8
 
-		local p0 = originPos + right * (off.X * 0.18) + up * (off.Y * 0.15)
+		local p0 = if tentacleMode == "MouthCage"
+			then originPos + right * (off.X * 0.42) + up * (off.Y * 0.14)
+			else originPos + right * (off.X * 0.18) + up * (off.Y * 0.15)
 		local p1, p2, p3: Vector3
 
 		if (tentacleMode == "MouthCage" or tentacleMode == "BellyRip") and jumpscareCamAnchor then
 			local toCam = jumpscareCamAnchor - originPos
 			local dist = math.max(1.5, toCam.Magnitude)
 			local dir = toCam.Unit
-			p1 = originPos + dir * (dist * 0.32) + right * (off.X * 1.05 + waveA * 0.5) + up * (off.Y * 0.95 + waveB * 0.5)
-			p2 = originPos + dir * (dist * 0.78) + right * (off.X * 1.25 - waveA * 0.4) + up * (off.Y * 1.15 - waveB * 0.4)
-			p3 = jumpscareCamAnchor + dir * 1.4 + right * (off.X * 0.52 + waveA * 0.25) + up * (off.Y * 0.46 + waveB * 0.25)
+			-- Wide organic S-curves bursting from left/right mouth corners like roblox_exact_tentacle_devour.png
+			p1 = originPos + dir * (dist * 0.24) + right * (off.X * 0.72 + waveA * 0.50) + up * (off.Y * 0.40 + waveB * 0.42)
+			p2 = originPos + dir * (dist * 0.66) + right * (off.X * 1.38 - waveA * 0.55) + up * (off.Y * 1.12 - waveB * 0.48)
+			p3 = jumpscareCamAnchor + dir * 2.2 + right * (off.X * 0.96 + waveA * 0.28) + up * (off.Y * 0.84 + waveB * 0.28)
 		elseif (tentacleMode == "TargetSnare" or tentacleMode == "PuppetBind") and tentacleTargetPos then
 			local toTgt = tentacleTargetPos - originPos
-			local dist = math.min(32, math.max(1.5, toTgt.Magnitude)) * tentacleExtend
+			local dist = math.min(32, math.max(1.5, toTgt.Magnitude)) * tExt
 			local dir = toTgt.Unit
 			p1 = originPos + dir * (dist * 0.35) + right * (off.X * 0.9 + waveA) + up * (off.Y * 0.7 + waveB)
 			p2 = originPos + dir * (dist * 0.72) + right * (off.X * 0.6 - waveA) + up * (off.Y * 0.5 - waveB)
 			p3 = originPos + dir * dist + right * (off.X * 0.22) + up * (off.Y * 0.22)
 		else
-			local reach = 14 * tentacleExtend
+			local reach = 14 * tExt
 			p1 = originPos + fwd * (reach * 0.35) + right * (off.X * 0.5 + waveA * 0.4) + up * (off.Y * 0.4 + waveB * 0.4)
 			p2 = originPos + fwd * (reach * 0.72) + right * (off.X * 0.7 - waveA * 0.5) + up * (off.Y * 0.6 - waveB * 0.5)
 			p3 = originPos + fwd * reach + right * (off.X * 0.4 + waveA * 0.6) + up * (off.Y * 0.4 + waveB * 0.6)
@@ -344,9 +353,9 @@ RunService.Heartbeat:Connect(function(dt)
 		local prevPt = p0
 		for s = 1, NUM_SEGS do
 			local frac = s / NUM_SEGS
-			local nextPt = evalBezier(p0, p1, p2, p3, frac * tentacleExtend)
+			local nextPt = evalBezier(p0, p1, p2, p3, frac * tExt)
 			local segVec = nextPt - prevPt
-			local rad = (0.72 * (1 - frac * 0.78) + 0.14) * math.min(1, tentacleExtend * 2.2)
+			local rad = (0.48 * (1 - frac * 0.90) + 0.05) * math.min(1, tExt * 2.2)
 
 			local item = tentacleSegs[t][s]
 			item.cyl.Size = Vector3.new(math.max(0.1, segVec.Magnitude), rad, rad)
@@ -392,7 +401,7 @@ local function setState(newState: string)
 	if state == newState then return end
 	state = newState
 	model:SetAttribute("DinoState", newState)
-	model:SetAttribute("StateEnteredAt", os.clock())
+	model:SetAttribute("StateEnteredAt", workspace:GetServerTimeNow())
 
 	local openMouth = (newState == "Chase" or newState == "TentacleGrab" or newState == "KillSequence")
 	saliva.Enabled = openMouth
@@ -419,7 +428,7 @@ local function setState(newState: string)
 end
 
 model:SetAttribute("DinoState", "Idle")
-model:SetAttribute("StateEnteredAt", os.clock())
+model:SetAttribute("StateEnteredAt", workspace:GetServerTimeNow())
 model:SetAttribute("KillVariant", "ClassicDevour")
 playTrack("Idle", 0.1)
 
@@ -498,29 +507,99 @@ local function executeKill(plr: Player, forcedVariant: string?)
 	}
 
 	if killId == "ClassicDevour" then
-		-- KILL #1: EL FESTIN (5-Act Lift -> Freeze -> 2-Step Jaw -> 6 Mouth Tentacles -> Bite VHS)
+		-- KILL #1: EL FESTIN (6-Act Lift -> 38° Micro-Freeze -> 2-Jerk Jaw Dislocation -> 6 Mouth Tentacles -> Dolly-Zoom -> Bite VHS)
 		spawnDroppedFlashlight(char, head)
+		saliva.Enabled = false
+		mist.Enabled = false
+		throatLight.Enabled = false
+		throatLight.Brightness = 0
+		tentacleMode = "None"
+		model:SetAttribute("JawOpenAmount", 0)
+
 		if hrp then
-			hrp.CFrame = CFrame.lookAt(rootPart.Position + rootPart.CFrame.LookVector * 6.8 + Vector3.new(0, 3.5, 0), head.Position)
-			jumpscareCamAnchor = head.Position + rootPart.CFrame.LookVector * 8.6 + Vector3.new(0, -0.5, 0)
+			local basePos = rootPart.Position + rootPart.CFrame.LookVector * 6.8
+			local startY = math.max(2.5, rootPart.Position.Y - 3.6)
+			local liftPos = Vector3.new(basePos.X, rootPart.Position.Y + 3.5, basePos.Z)
+			local startPos = Vector3.new(basePos.X, startY, basePos.Z)
+			hrp.CFrame = CFrame.lookAt(startPos, head.Position)
+			jumpscareCamAnchor = head.Position + rootPart.CFrame.LookVector * 8.2 + Vector3.new(0, -0.8, 0)
+
+			local liftStart = os.clock()
+			local liftConn: RBXScriptConnection
+			liftConn = RunService.Heartbeat:Connect(function()
+				if state ~= "KillSequence" or not (hrp and hrp.Parent) then
+					liftConn:Disconnect()
+					return
+				end
+				local u = math.clamp((os.clock() - liftStart) / 0.45, 0, 1)
+				local eased = 1 - (1 - u) * (1 - u)
+				hrp.CFrame = CFrame.lookAt(startPos:Lerp(liftPos, eased), head.Position)
+				if u >= 1 then
+					liftConn:Disconnect()
+				end
+			end)
 		end
-		playTrack("KillGrabLift", 0.05, 1.15)
+
+		playTrack("KillGrabLift", 0.05, 1.05)
 		ClientHorrorFX:FireClient(plr, "KillSequenceStart", payload)
-		task.delay(1.10, function()
+
+		-- Act 2 (0.50s - 0.95s): Uncanny 0.45s micro-freeze with 38° head tilt (mouth STILL closed!)
+		task.delay(0.50, function()
 			if state ~= "KillSequence" then return end
-			throatLight.Enabled = true; throatLight.Brightness = 4.2
+			local liftTrack = tracks["KillGrabLift"]
+			if liftTrack and liftTrack.IsPlaying then
+				liftTrack:AdjustSpeed(0.05)
+			end
+			ClientHorrorFX:FireClient(plr, "KillCue", { killId = killId, cue = "HeadTiltFreeze" })
+		end)
+
+		-- Act 3a (0.95s - 1.32s): Jaw Dislocation Jerk #1 (cracks ~48% open, red-violet glow starts, NO tentacles yet!)
+		task.delay(0.95, function()
+			if state ~= "KillSequence" then return end
+			model:SetAttribute("JawOpenAmount", 0.48)
+			throatLight.Color = Color3.fromRGB(190, 18, 65)
+			throatLight.Range = 18
+			throatLight.Brightness = 3.2
+			throatLight.Enabled = true
+			mist.Enabled = true
+			saliva.Enabled = true
+			ClientHorrorFX:FireClient(plr, "KillCue", { killId = killId, cue = "JawCrack1" })
+		end)
+
+		-- Act 3b (1.32s - 1.78s): Jaw Dislocation Jerk #2 (FULL 100% GAPE, surges light, NO tentacles until 1.78s!)
+		task.delay(1.32, function()
+			if state ~= "KillSequence" then return end
+			model:SetAttribute("JawOpenAmount", 1.0)
+			throatLight.Range = 22
+			throatLight.Brightness = 8.0
+			throatLight.Enabled = true
+			playTrack("KillRoarDevour", 0.08, 0.95)
 			ClientHorrorFX:FireClient(plr, "KillCue", { killId = killId, cue = "JawDislocate" })
 		end)
-		task.delay(1.80, function()
+
+		-- Act 4 (1.78s - 2.65s): 6 Bézier tentacles erupt FROM INSIDE the gaping open mouth!
+		task.delay(1.78, function()
 			if state ~= "KillSequence" then return end
-			playTrack("KillRoarDevour", 0.06, 1.35)
+			jumpscareCamAnchor = head.Position + rootPart.CFrame.LookVector * 8.2 + Vector3.new(0, -0.8, 0)
 			tentacleMode = "MouthCage"
 			ClientHorrorFX:FireClient(plr, "KillCue", { killId = killId, cue = "Tentacles" })
 		end)
+
+		-- Act 5 (2.65s - 3.32s): Dolly-zoom rush straight into the gaping glowing maw!
 		task.delay(2.65, function()
 			if state ~= "KillSequence" then return end
+			jumpscareCamAnchor = head.Position + rootPart.CFrame.LookVector * 5.2 + Vector3.new(0, -1.0, 0)
+			ClientHorrorFX:FireClient(plr, "KillCue", { killId = killId, cue = "DollyRush" })
+		end)
+
+		-- Act 6 (3.32s): Bite slam + VHS static!
+		task.delay(3.32, function()
+			if state ~= "KillSequence" then return end
 			tentacleMode = "None"
+			model:SetAttribute("JawOpenAmount", 0)
 			throatLight.Enabled = false
+			saliva.Enabled = false
+			mist.Enabled = false
 			ClientHorrorFX:FireClient(plr, "KillImpact", { killId = killId })
 			if hrp and hrp.Parent then hrp.Anchored = false end
 			if hum and hum.Parent then hum.Health = 0 end
@@ -658,10 +737,11 @@ local function executeKill(plr: Player, forcedVariant: string?)
 		end)
 	end
 
-	task.delay(3.75, function()
+	task.delay(4.35, function()
 		jumpscareCamAnchor = nil
 		tentacleTargetPos = nil
 		tentacleMode = "None"
+		model:SetAttribute("JawOpenAmount", 0)
 		if state == "KillSequence" then setState("Patrol") end
 	end)
 end

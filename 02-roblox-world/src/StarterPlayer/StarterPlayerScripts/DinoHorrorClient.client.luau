@@ -346,15 +346,88 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 -- ============================================================================
+-- RECESSED INNER THROAT SHADOW + GLOW (Uses Barney's REAL FaceControls.JawDrop!)
+-- ============================================================================
+local mawFolder: Folder? = nil
+local mawThroatVoid: Part? = nil
+local mawInnerLight: PointLight? = nil
+
+local function ensureProceduralMaw()
+	if mawFolder and mawFolder.Parent then return end
+	local old = workspace:FindFirstChild("BarneyProceduralMaw")
+	if old then old:Destroy() end
+
+	local folder = Instance.new("Folder")
+	folder.Name = "BarneyProceduralMaw"
+	folder.Parent = workspace
+	mawFolder = folder
+
+	local voidPart = Instance.new("Part")
+	voidPart.Name = "ThroatVoid"
+	voidPart.Shape = Enum.PartType.Ball
+	voidPart.Color = Color3.fromRGB(8, 2, 12)
+	voidPart.Material = Enum.Material.SmoothPlastic
+	voidPart.Anchored = true
+	voidPart.CanCollide = false
+	voidPart.CanQuery = false
+	voidPart.CastShadow = false
+	voidPart.Transparency = 1
+	voidPart.Parent = folder
+	mawThroatVoid = voidPart
+
+	local pl = Instance.new("PointLight")
+	pl.Name = "MawInnerLight"
+	pl.Color = Color3.fromRGB(185, 18, 62)
+	pl.Brightness = 0
+	pl.Range = 14
+	pl.Enabled = false
+	pl.Parent = voidPart
+	mawInnerLight = pl
+end
+
+local function updateProceduralMaw(head: BasePart?, jawOpen: number, now: number)
+	if not head or not head.Parent or jawOpen <= 0.12 then
+		if mawThroatVoid then mawThroatVoid.Transparency = 1 end
+		if mawInnerLight then mawInnerLight.Enabled = false; mawInnerLight.Brightness = 0 end
+		return
+	end
+
+	ensureProceduralMaw()
+	local j = math.clamp(jawOpen, 0, 1.0)
+	local hcf = head.CFrame
+	local pulse = 1 + (if j > 0.35 then math.sin(now * 24) * 0.15 else 0)
+
+	-- Small dark interior shadow strictly recessed behind Barney's real sculpted teeth
+	if mawThroatVoid then
+		mawThroatVoid.Size = Vector3.new(2.20, 0.25 + 1.35 * j, 0.95)
+		mawThroatVoid.CFrame = hcf * CFrame.new(0, -1.78 - 0.15 * j, -1.62)
+		mawThroatVoid.Transparency = 0
+	end
+
+	if mawInnerLight then
+		mawInnerLight.Enabled = true
+		mawInnerLight.Brightness = (3.5 * j) * pulse
+	end
+end
+
+-- ============================================================================
 -- ADDITIVE FACIAL JAW & NECK TWITCH OVERLAY PER KILL VARIANT
 -- ============================================================================
 local cachedDino: Model? = nil
 local cachedNeck: any = nil
 local cachedFace: FaceControls? = nil
+local activeKillId: string? = nil
+local killStart = 0
+local killImpacted = false
+local clientJawOpen = 0
 
-RunService.PreSimulation:Connect(function()
+RunService.Stepped:Connect(function()
 	local dino = workspace:FindFirstChild("PurpleDinoMascot")
-	if not (dino and dino:IsA("Model")) then return end
+	if not (dino and dino:IsA("Model")) then
+		clientJawOpen = 0
+		updateProceduralMaw(nil, 0, os.clock())
+		return
+	end
 	if dino ~= cachedDino then
 		cachedDino = dino
 		cachedFace = dino:FindFirstChildWhichIsA("FaceControls", true)
@@ -367,11 +440,17 @@ RunService.PreSimulation:Connect(function()
 	local st = (dino:GetAttribute("DinoState") :: string?) or "Idle"
 	local variant = (dino:GetAttribute("KillVariant") :: string?) or "ClassicDevour"
 	local now = os.clock()
-	local el = now - ((dino:GetAttribute("StateEnteredAt") :: number?) or 0)
-	local jaw = 0.2
+	local serverEntered = (dino:GetAttribute("StateEnteredAt") :: number?) or workspace:GetServerTimeNow()
+	local el = if (st == "KillSequence" and activeKillId ~= nil)
+		then (now - killStart)
+		else math.max(0, workspace:GetServerTimeNow() - serverEntered)
+
+	local jaw = 0.0
+	local procJaw = 0.0
 	local neckOffset: CFrame? = nil
 
 	if st == "Idle" then
+		jaw = 0.2
 		local cyc = now % 4.0
 		if cyc > 2.2 and cyc < 2.55 then
 			neckOffset = CFrame.Angles(math.rad(-8), math.rad(14), math.rad(45 + math.sin(now * 65) * 4))
@@ -382,13 +461,41 @@ RunService.PreSimulation:Connect(function()
 		neckOffset = CFrame.Angles(0, 0, math.rad(math.sin(now * 24) * 5))
 	elseif st == "TentacleGrab" then
 		jaw = 1.0
+		procJaw = 0.55
 	elseif st == "KillSequence" then
 		if variant == "ClassicDevour" then
-			if el < 0.55 then jaw = 0.22
-			elseif el < 1.10 then neckOffset = CFrame.Angles(math.rad(-6), 0, math.rad(38)); jaw = 0.28
-			elseif el < 1.35 then jaw = 0.48
-			elseif el < 2.65 then jaw = 1.0; neckOffset = CFrame.Angles(math.rad(-10), 0, math.rad(math.sin(now * 36) * 8))
-			else jaw = 0.0 end
+			if killImpacted or el >= 3.32 then
+				jaw = 0.0
+				procJaw = 0.0
+			elseif el < 0.50 then
+				jaw = 0.0
+				procJaw = 0.0
+			elseif el < 0.95 then
+				-- Act 2: Crisp 38° head tilt freeze (mouth closed!)
+				local tiltU = math.clamp((el - 0.50) / 0.14, 0, 1)
+				neckOffset = CFrame.Angles(math.rad(-6 * tiltU), 0, math.rad(38 * tiltU))
+				jaw = 0.0
+				procJaw = 0.0
+			elseif el < 1.32 then
+				-- Act 3a: Jaw Dislocation Jerk #1 (0.0 -> 0.48 in 0.10s!)
+				local ju = math.clamp((el - 0.95) / 0.10, 0, 1)
+				local eased = 1 - (1 - ju) * (1 - ju)
+				procJaw = 0.48 * eased + math.sin(now * 55) * 0.03 * ju
+				jaw = procJaw
+				neckOffset = CFrame.Angles(math.rad(-8), 0, math.rad(38 + math.sin(now * 48) * 3))
+			elseif el < 1.78 then
+				-- Act 3b: Jaw Dislocation Jerk #2 (0.48 -> 1.00 in 0.12s!)
+				local ju = math.clamp((el - 1.32) / 0.12, 0, 1)
+				local eased = 1 - (1 - ju) * (1 - ju)
+				procJaw = 0.48 + 0.52 * eased + math.sin(now * 65) * 0.04 * ju
+				jaw = math.min(1, procJaw)
+				neckOffset = CFrame.Angles(math.rad(-14 - 4 * ju), 0, math.rad(38 * (1 - ju) + math.sin(now * 42) * 8))
+			else
+				-- Acts 4 & 5: Wide open maw pulsing while 6 tentacles erupt and camera dolly-zooms!
+				procJaw = 1.0 + math.sin(now * 28) * 0.05
+				jaw = 1.0
+				neckOffset = CFrame.Angles(math.rad(-12), 0, math.rad(math.sin(now * 36) * 9))
+			end
 		elseif variant == "BellyHug" then
 			neckOffset = CFrame.Angles(math.rad(12), 0, math.rad(math.sin(now * 6) * 20))
 			jaw = 0.32 + 0.15 * math.abs(math.sin(now * 10))
@@ -400,6 +507,7 @@ RunService.PreSimulation:Connect(function()
 			else neckOffset = CFrame.Angles(0, 0, math.rad(15)); jaw = 0.12 end
 		elseif variant == "SpiderSwallow" then
 			jaw = if el < 0.90 then 0.55 else 1.0
+			procJaw = if el < 0.90 then 0.40 else 1.0
 			neckOffset = CFrame.Angles(math.rad(25), 0, math.rad(math.sin(now * 12) * 5))
 		end
 	elseif st == "StatueBreak" then
@@ -409,6 +517,7 @@ RunService.PreSimulation:Connect(function()
 		jaw = 1.0
 	end
 
+	clientJawOpen = procJaw
 	if cachedNeck and neckOffset then cachedNeck.Transform = neckOffset * cachedNeck.Transform end
 	if cachedFace then cachedFace.JawDrop = jaw; cachedFace.EyesLookDown = 0; cachedFace.EyesLookUp = 0 end
 end)
@@ -417,8 +526,6 @@ end)
 -- 6 CALIBRATED NON-CLIPPING VICTIM-POV CAMERAS (MATCHED TO 3.15x GIANT RIG!)
 -- ============================================================================
 local shakeIntensity = 0
-local activeKillId: string? = nil
-local killStart = 0
 local killParts: { head: BasePart?, torso: BasePart?, rightFoot: BasePart?, root: BasePart? } = {}
 local vhsActive = false
 local bobTime = 0
@@ -481,6 +588,10 @@ RunService.RenderStepped:Connect(function(dt)
 		local forcedMode = dinoForCam:GetAttribute("TestCamMode")
 		if forcedMode == "1st" and not firstPerson then firstPerson = true; applyCameraMode()
 		elseif forcedMode == "3rd" and firstPerson then firstPerson = false; applyCameraMode() end
+		local headForMaw = dinoForCam:FindFirstChild("Head") :: BasePart?
+		updateProceduralMaw(headForMaw, clientJawOpen, os.clock())
+	else
+		updateProceduralMaw(nil, 0, os.clock())
 	end
 
 	if activeKillId and killParts.head and killParts.head.Parent and killParts.root and killParts.root.Parent then
@@ -534,25 +645,42 @@ RunService.RenderStepped:Connect(function(dt)
 		local fov, rollDeg, jitterMag = 64, 0, 0.08
 
 		if activeKillId == "ClassicDevour" then
-			-- #1 EL FESTIN: Full crisp head+shoulders framing -> uncanny 38° freeze -> 2-step jaw -> rush to gaping teeth!
-			lookAt = h.Position + Vector3.new(0, -0.4, 0)
-			if el < 0.35 then
-				local u = el / 0.35
-				camPos = h.Position + fwd * (13.5 - 2.2 * u) + Vector3.new(0, -2.0 + 1.4 * u, 0)
-				fov = 68 - 12 * u; jitterMag = 0.25; rollDeg = math.sin(el * 45) * 8
-			elseif el < 1.10 then
-				local freeze = el >= 0.70
-				camPos = h.Position + fwd * 11.3 + right * (if freeze then 0 else math.sin(el * 14) * 0.55) + Vector3.new(0, -0.6, 0)
-				fov = 54; jitterMag = if freeze then 0.02 else 0.18; rollDeg = if freeze then -6 else math.sin(el * 16) * 10
-			elseif el < 1.80 then
-				local u = (el - 1.10) / 0.70
-				camPos = h.Position + fwd * (11.3 - 2.1 * u) + Vector3.new(0, -0.6, 0)
-				fov = 54 + 8 * u; jitterMag = 0.18; rollDeg = (math.random() - 0.5) * 8
+			-- #1 EL FESTIN: Smooth lift -> 0.45s uncanny 38° freeze -> 2-jerk jaw rip open -> 6 mouth tentacles -> dolly-zoom rush!
+			if el < 0.50 then
+				local u = el / 0.50
+				local eased = 1 - (1 - u) * (1 - u)
+				lookAt = h.Position + Vector3.new(0, -0.5, 0)
+				camPos = h.Position + fwd * (12.8 - 2.2 * eased) + Vector3.new(0, -4.2 + 3.5 * eased, 0)
+				fov = 72 - 16 * eased; jitterMag = 0.22; rollDeg = math.sin(el * 36) * 7 * (1 - eased * 0.5)
+			elseif el < 0.95 then
+				-- Dead-still uncanny freeze so the 38° head tilt hits hard!
+				lookAt = h.Position + Vector3.new(0, -0.5, 0)
+				camPos = h.Position + fwd * 10.6 + Vector3.new(0, -0.7, 0)
+				fov = 54; jitterMag = 0.015; rollDeg = -7
+			elseif el < 1.78 then
+				-- Aim straight at the mouth as the 3D jaw dislocates open in 2 sharp recoil jerks!
+				local u = (el - 0.95) / 0.83
+				local jerkRecoil = 0
+				if el < 1.07 then jerkRecoil = (1 - (el - 0.95) / 0.12) * 0.55
+				elseif el >= 1.32 and el < 1.46 then jerkRecoil = (1 - (el - 1.32) / 0.14) * 0.85 end
+				lookAt = h.Position + Vector3.new(0, -1.1, 0)
+				camPos = h.Position + fwd * (10.4 - 0.8 * u + jerkRecoil) + Vector3.new(0, -0.8, 0)
+				fov = 56 + 2 * u + jerkRecoil * 6
+				jitterMag = 0.10 + jerkRecoil * 0.28
+				rollDeg = math.sin(el * 28) * (3 + jerkRecoil * 10)
+			elseif el < 2.65 then
+				-- 6 Bézier tentacles burst out of the gaping glowing throat and wrap the lens edges!
+				local u = (el - 1.78) / 0.87
+				lookAt = h.Position + Vector3.new(0, -1.15, 0)
+				camPos = h.Position + fwd * (9.6 - 1.2 * u) + Vector3.new(0, -0.85, 0)
+				fov = 58 + 10 * u; jitterMag = 0.18 + 0.08 * u; rollDeg = math.sin(el * 18) * 7
 			else
-				-- Rushes straight to 5.8 studs (cleanly outside 3.4-stud snout!) as 6 tentacles frame viewport!
-				local u = math.clamp((el - 1.80) / 0.85, 0, 1)
-				camPos = h.Position + fwd * (9.2 * (1 - u) + 5.8 * u) + Vector3.new(0, -0.8, 0)
-				fov = 62 + 30 * u; jitterMag = 0.30; rollDeg = (math.random() - 0.5) * 18
+				-- Dramatic Vertigo dolly-zoom rushing straight into the open glowing maw!
+				local u = math.clamp((el - 2.65) / 0.67, 0, 1)
+				local eased = u * u
+				lookAt = h.Position + Vector3.new(0, -1.25, 0)
+				camPos = h.Position + fwd * (8.4 * (1 - eased) + 4.9 * eased) + Vector3.new(0, -0.9, 0)
+				fov = 68 + 30 * u; jitterMag = 0.32; rollDeg = (math.random() - 0.5) * 16
 			end
 
 		elseif activeKillId == "BellyHug" then
@@ -658,6 +786,8 @@ RunService.RenderStepped:Connect(function(dt)
 		camera.FieldOfView = fov
 
 		-- Position dramatic horror under-light right beneath camera pointing at Barney!
+		-- Balanced contrast so Barney's real purple fur texture and white teeth don't blow out.
+		killSpot.Brightness = 6.5
 		killLightPart.CFrame = CFrame.lookAt(finalPos + Vector3.new(0, -1.6, 0), lookAt)
 		killSpot.Enabled = true
 		return
@@ -751,6 +881,7 @@ ClientHorrorFX.OnClientEvent:Connect(function(fx: string, payload: any)
 		hideAllKillOverlays()
 		activeKillId = payload.killId
 		killStart = os.clock()
+		killImpacted = false
 		killParts = { head = payload.head, torso = payload.torso, rightFoot = payload.rightFoot, root = payload.root }
 		playKillSound(activeKillId)
 
@@ -766,17 +897,29 @@ ClientHorrorFX.OnClientEvent:Connect(function(fx: string, payload: any)
 
 	elseif fx == "KillCue" then
 		local cue = payload.cue
-		if cue == "JawDislocate" or cue == "MouthDescend" then
+		if cue == "HeadTiltFreeze" then
+			setEdges(hitEdges, 0.48, Color3.fromRGB(34, 4, 24))
+		elseif cue == "JawCrack1" then
+			shakeIntensity = math.max(shakeIntensity, 0.45)
+			setEdges(hitEdges, 0.38, Color3.fromRGB(82, 6, 28))
+			tweenEdges(hitEdges, 0.22, 0.46)
+		elseif cue == "JawDislocate" or cue == "MouthDescend" then
 			lensDrops.Visible = true
-			setEdges(hitEdges, 0.22, Color3.fromRGB(135, 10, 24))
+			shakeIntensity = math.max(shakeIntensity, 0.7)
+			setEdges(hitEdges, 0.30, Color3.fromRGB(98, 6, 26))
 		elseif cue == "BellyRipOpen" then
 			lensDrops.Visible = true
 			setEdges(hitEdges, 0.18, Color3.fromRGB(125, 14, 68))
 		elseif cue == "Tentacles" then
-			tweenEdges(hitEdges, 0.5, 0.12)
+			tweenEdges(hitEdges, 0.5, 0.22)
+		elseif cue == "DollyRush" then
+			tweenEdges(hitEdges, 0.45, 0.10)
 		end
 
 	elseif fx == "KillImpact" then
+		killImpacted = true
+		clientJawOpen = 0
+		updateProceduralMaw(nil, 0, os.clock())
 		local kid = payload.killId
 		local msg = "SIGNAL LOST\nPLAYTIME ENDED"
 		local rec = "● REC   CAM-04   00:00:00"
